@@ -18,10 +18,16 @@ import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { controlClass } from '../ui/Field';
-import { useT, type StringKey } from '../../lib/strings';
+import { useT } from '../../lib/strings';
 import { JourneyStepper } from './JourneyStepper';
 import { EvidenceSection } from './EvidenceSection';
 import { ActionPlan } from './ActionPlan';
+import {
+  confidenceTone,
+  healthState,
+  HEALTH_STATE_LABEL,
+  HEALTH_STATE_META,
+} from '../../lib/health';
 
 export interface ScanResultData {
   id: string;
@@ -41,44 +47,6 @@ interface ScanResultProps {
   onReset: () => void;
 }
 
-export type HealthState = 'healthy' | 'concern' | 'unrecognized';
-
-export const HEALTH_STATE_META: Record<
-  HealthState,
-  { dot: string; text: string }
-> = {
-  healthy: { dot: 'bg-primary', text: 'text-primary' },
-  concern: { dot: 'bg-accent', text: 'text-[#7a5a12]' },
-  unrecognized: { dot: 'bg-muted', text: 'text-muted' },
-};
-
-export const HEALTH_STATE_LABEL: Record<HealthState, StringKey> = {
-  healthy: 'healthLabel.healthy',
-  concern: 'healthLabel.concern',
-  unrecognized: 'healthLabel.unrecognized',
-};
-
-// The state comes only from the model's own disease label — never invented.
-export function healthState(disease?: string | null): HealthState | null {
-  if (!disease) return null;
-  const d = disease.trim().toLowerCase().replace(/[.,!?।\s]+$/, '');
-  if (d === 'healthy') return 'healthy';
-  if (d === 'unrecognized' || d.includes('unrecognized')) return 'unrecognized';
-  return 'concern';
-}
-
-export function confidenceTone(confidence?: string | null) {
-  switch (confidence) {
-    case 'High':
-      return 'soft' as const;
-    case 'Medium':
-      return 'warn' as const;
-    case 'Low':
-      return 'danger' as const;
-    default:
-      return 'neutral' as const;
-  }
-}
 
 function SectionTitle({ n, children }: { n: string; children: ReactNode }) {
   return (

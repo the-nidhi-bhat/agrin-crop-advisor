@@ -1,12 +1,23 @@
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
 import { SignedOutGate } from './components/auth/SignedOutGate';
-import { AuthProvider, useAuth } from './hooks/useAuth';
-import { AuthPage } from './pages/AuthPage';
-import { HealthPage } from './pages/HealthPage';
-import { LandingPage } from './pages/HomePage';
-import { ScanPage } from './pages/ScanPage';
-import { SettingsPage } from './pages/SettingsPage';
+import { AuthProvider } from './hooks/useAuth';
+import { useAuth } from './hooks/authContext';
+
+const AuthPage = lazy(() => import('./pages/AuthPage').then((module) => ({ default: module.AuthPage })));
+const HealthPage = lazy(() => import('./pages/HealthPage').then((module) => ({ default: module.HealthPage })));
+const LandingPage = lazy(() => import('./pages/HomePage').then((module) => ({ default: module.LandingPage })));
+const ScanPage = lazy(() => import('./pages/ScanPage').then((module) => ({ default: module.ScanPage })));
+const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })));
+
+function RouteFallback() {
+  return (
+    <div className="grid min-h-dvh place-items-center bg-canvas" role="status" aria-label="Loading page">
+      <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+    </div>
+  );
+}
 
 function RequireSignedIn() {
   const { user, signedOut } = useAuth();
@@ -20,20 +31,22 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/signin" element={<AuthPage mode="signin" />} />
-          <Route path="/signup" element={<AuthPage mode="signup" />} />
-          <Route path="/forgot" element={<AuthPage mode="forgot" />} />
-          <Route element={<RequireSignedIn />}>
-            <Route element={<AppLayout />}>
-              <Route path="/scan" element={<ScanPage />} />
-              <Route path="/health" element={<HealthPage />} />
-              <Route path="/settings" element={<SettingsPage />} />
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/signin" element={<AuthPage mode="signin" />} />
+            <Route path="/signup" element={<AuthPage mode="signup" />} />
+            <Route path="/forgot" element={<AuthPage mode="forgot" />} />
+            <Route element={<RequireSignedIn />}>
+              <Route element={<AppLayout />}>
+                <Route path="/scan" element={<ScanPage />} />
+                <Route path="/health" element={<HealthPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+              </Route>
             </Route>
-          </Route>
-          <Route path="*" element={<Navigate to="/" replace />} />
-        </Routes>
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   );

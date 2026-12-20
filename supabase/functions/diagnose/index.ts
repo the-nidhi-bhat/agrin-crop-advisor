@@ -45,12 +45,15 @@ Deno.serve(async (req) => {
         : typeof body.cropType === "string"
         ? body.cropType
         : ""
-    ).replace(/[^a-zA-Z0-9, \-]/g, "").trim().substring(0, 50);
+    )
+      .replace(/[^a-zA-Z0-9, -]/g, "")
+      .trim()
+      .substring(0, 50);
     if (!crop) throw httpError("invalid-argument", "Missing or invalid crop.");
 
     // Sanitize location input to prevent prompt injection (unchanged from Firebase).
     const safeLocation = typeof body.location === "string"
-      ? body.location.replace(/[^a-zA-Z0-9, \-]/g, "").substring(0, 50)
+      ? body.location.replace(/[^a-zA-Z0-9, -]/g, "").substring(0, 50)
       : "Unknown";
 
     const phoneNumber = typeof body.phoneNumber === "string" ? body.phoneNumber : null;

@@ -14,7 +14,7 @@ const mockAuth = vi.hoisted(() => ({
   updatePassword: vi.fn(),
 }));
 
-vi.mock('../hooks/useAuth', () => ({ useAuth: () => mockAuth }));
+vi.mock('../hooks/authContext', () => ({ useAuth: () => mockAuth }));
 
 function renderAuth(mode: 'signin' | 'signup' | 'forgot') {
   return render(

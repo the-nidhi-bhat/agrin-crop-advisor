@@ -30,9 +30,11 @@ export function useCropHealth() {
         if (err) {
           setError(err.message);
           setScans(null);
+          setThumbnails({});
           return;
         }
         setScans(data ?? []);
+        if (!data?.length) setThumbnails({});
         setError(null);
       });
     return () => {
@@ -41,10 +43,7 @@ export function useCropHealth() {
   }, [reloadToken]);
 
   useEffect(() => {
-    if (!scans?.length) {
-      setThumbnails({});
-      return;
-    }
+    if (!scans?.length) return;
     let cancelled = false;
     const paths = scans
       .filter((s) => s.image_path)

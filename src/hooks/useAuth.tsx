@@ -1,38 +1,11 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { WifiOff } from "lucide-react";
 import { Button } from "../components/ui/Button";
 import { humanizeAuthError } from "../lib/humanizeAuthError";
 import { supabase } from "../lib/supabase";
 import { useT } from "../lib/strings";
-
-export interface AuthResult {
-  error: string | null;
-}
-
-interface AuthContextType {
-  user: User | null;
-  loading: boolean;
-  pendingRecovery: boolean;
-  signIn: (email: string, password: string) => Promise<AuthResult>;
-  signUp: (email: string, password: string, name?: string) => Promise<AuthResult>;
-  signOut: () => Promise<void>;
-  requestPasswordReset: (email: string) => Promise<AuthResult>;
-  updatePassword: (password: string) => Promise<AuthResult>;
-  signedOut: boolean;
-}
-
-const AuthContext = createContext<AuthContextType>({
-  user: null,
-  loading: true,
-  pendingRecovery: false,
-  signIn: async () => ({ error: null }),
-  signUp: async () => ({ error: null }),
-  signOut: async () => {},
-  requestPasswordReset: async () => ({ error: null }),
-  updatePassword: async () => ({ error: null }),
-  signedOut: false,
-});
+import { AuthContext, type AuthResult } from "./authContext";
 
 // Set after an explicit sign-out, which also deletes the Supabase session from
 // localStorage. Kept in localStorage — not sessionStorage — because both live
@@ -229,7 +202,5 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     </AuthContext.Provider>
   );
 }
-
-export const useAuth = () => useContext(AuthContext);
 
 export type { Session };

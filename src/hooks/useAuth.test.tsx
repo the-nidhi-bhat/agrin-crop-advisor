@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { AuthProvider, useAuth } from './useAuth';
+import { useAuth } from './authContext';
+import { AuthProvider } from './useAuth';
 
 const mockAuth = vi.hoisted(() => ({
   getSession: vi.fn(),
