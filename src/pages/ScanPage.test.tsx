@@ -5,9 +5,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../hooks/useAuth';
 import { ScanPage } from './ScanPage';
 
-const { mockInvoke, mockUpload } = vi.hoisted(() => ({
+const { mockInvoke, mockUpload, mockGetSession, mockSignInAnonymously, mockOnAuthStateChange } = vi.hoisted(() => ({
   mockInvoke: vi.fn(),
   mockUpload: vi.fn(),
+  mockGetSession: vi.fn(),
+  mockSignInAnonymously: vi.fn(),
+  mockOnAuthStateChange: vi.fn(),
+}));
+
+vi.mock('../lib/supabase', () => ({
+  supabase: {
+    functions: { invoke: mockInvoke },
+    storage: { from: () => ({ upload: mockUpload }) },
+    auth: {
+      getSession: mockGetSession,
+      signInAnonymously: mockSignInAnonymously,
+      onAuthStateChange: mockOnAuthStateChange,
+    },
+  },
 }));
 
 const diagnosisFixture = {
@@ -105,6 +120,12 @@ async function seedHappyFlow() {
 beforeEach(() => {
   vi.clearAllMocks();
   mockUpload.mockResolvedValue({ error: null });
+  mockGetSession.mockResolvedValue({ data: { session: null } });
+  mockSignInAnonymously.mockResolvedValue({ data: {}, error: null });
+  mockOnAuthStateChange.mockImplementation((callback: (event: string, session: unknown) => void) => {
+    callback('SIGNED_IN', { user: { id: 'user-1' } });
+    return { data: { subscription: { unsubscribe: vi.fn() } } };
+  });
 });
 
 afterEach(() => {
