@@ -371,7 +371,7 @@ Real values are never committed — `.env.local` and `supabase/functions/.env` a
 
 Verified against the current repository:
 
-- **`npm run test`** — **122 tests passing across 13 files** (Vitest + React Testing Library): auth, scan flow, crop selection, language configuration and translation, result rendering, and TTS behaviour.
+- **`npm run test`** — **123 tests passing across 13 files** (Vitest + React Testing Library): auth, scan flow, crop selection, language configuration and translation, result rendering, and TTS behaviour.
 - **`npm run lint`** — no errors (oxlint may report informational Fast Refresh warnings).
 - **`npm run build`** — type-check (`tsc -b`) and production build succeed.
 - **Browser verification** — component and unit suites run in jsdom. Responsive browser automation is required before deployment and is not claimed here until run.
