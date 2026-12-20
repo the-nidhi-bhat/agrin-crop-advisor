@@ -5,6 +5,7 @@
 - Repository: `https://github.com/the-nidhi-bhat/agrin-crop-advisor`
 - Working branch: `codex/agrix-production-readiness`
 - Implementation commit: `31a7b96`
+- Final merged commit: `2e4348dff703eafec2e7f98936ae30397235a341`
 
 ## Completed features
 
@@ -75,7 +76,7 @@ React 19/Vite with route-level lazy loading communicates through Supabase Auth, 
 ## GitHub status
 
 - Pull request: https://github.com/the-nidhi-bhat/agrin-crop-advisor/pull/3
-- Pull request merge status: pending CI and merge checks
+- Pull request merge status: MERGED into `main` on 2026-12-20
 - Production deployment status: not deployed; no live infrastructure or database changes made
 
 ## Final rating
