@@ -21,7 +21,7 @@ import { Card } from '../components/ui/Card';
 import { EmptyState } from '../components/ui/EmptyState';
 import { SectionHeader } from '../components/ui/SectionHeader';
 import { JourneyStepper } from '../components/scan/JourneyStepper';
-import { useAuth } from '../hooks/useAuth';
+import { useAuth } from '../hooks/authContext';
 import { CROPS } from '../lib/crops';
 import { LANGUAGES } from '../lib/languages';
 import { useT, type StringKey } from '../lib/strings';

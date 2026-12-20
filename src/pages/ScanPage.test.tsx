@@ -120,6 +120,28 @@ describe('ScanPage — submit validation', () => {
     expect(mockUpload).not.toHaveBeenCalled();
     expect(screen.queryByRole('alert')).toBeNull();
   });
+
+  it('rejects an invalid optional phone number before upload', async () => {
+    const { container } = render(
+      <MemoryRouter>
+        <AuthProvider>
+          <ScanPage />
+        </AuthProvider>
+      </MemoryRouter>,
+    );
+    await screen.findByRole('heading', { name: 'Scan your crop' });
+    choosePhoto(container);
+    fireEvent.change(screen.getByLabelText('Phone number'), {
+      target: { value: '123' },
+    });
+    clickScan();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Enter a valid phone number with 7–15 digits.',
+    );
+    expect(mockUpload).not.toHaveBeenCalled();
+    expect(mockInvoke).not.toHaveBeenCalled();
+  });
 });
 
 describe('ScanPage — happy path', () => {

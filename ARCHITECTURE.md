@@ -8,12 +8,12 @@ This guide explains how AgriN is built and how a single scan moves through the s
 flowchart LR
     B[Browser - React app] -->|email / password| A[Supabase Auth]
     B -->|upload leaf photo| S[(Supabase Storage - uploads bucket)]
-    B -->|invoke with JWT| E[Edge Functions - Deno]
+    B -->|invoke with JWT|     E[Edge Functions - Deno]
     E --> D[diagnose]
     E --> AD[advisory]
     E --> DE[deliver]
     E --> TR[translate]
-    D --> G[Google Gemini API - gemini-3.6-flash]
+    D --> G[Google Gemini API - gemini-3.5-flash-lite]
     AD --> G
     DE --> G
     TR --> G
@@ -61,7 +61,7 @@ A scan follows the **Scan → Understand → Act → Monitor** loop:
 2. Sanitizes crop and location input.
 3. Applies the function rate limit (5/hour/user).
 4. Downloads and verifies the image (≤ 5 MB, real image magic bytes).
-5. Calls Gemini Vision (`gemini-3.6-flash`) with the image and an instruction to return strict JSON: `{ disease, symptoms, advisory, confidence }`.
+5. Calls Gemini Vision (`gemini-3.5-flash-lite`) with the image and an instruction to return strict JSON: `{ disease, symptoms, advisory, confidence }`.
 6. Parses and validates the JSON (confidence only `High | Medium | Low`).
 7. Persists the result to the `diagnoses` table with status `success` (or `failed` on error).
 
@@ -93,7 +93,7 @@ A scan follows the **Scan → Understand → Act → Monitor** loop:
 
 ## 10. AI integration (Google Gemini API)
 
-- Google technology used: **Google Gemini API only** — specifically the `gemini-3.6-flash` model, called from the `diagnose`, `advisory`, `deliver`, and `translate` Edge Functions using the official `@google/generative-ai` SDK (Deno).
+- Google technology used: **Google Gemini API only** — specifically the `gemini-3.5-flash-lite` model, called from the `diagnose`, `advisory`, `deliver`, and `translate` Edge Functions using the official `@google/generative-ai` SDK (Deno).
 - The Gemini key is injected through the Edge Function environment; the model is contacted server-side. No Firebase, Vertex AI, Google Cloud, or Google Maps.
 - Retries with backoff are applied for transient failures; the 45 s per-attempt timeout turns a genuinely hung call into an honest "service unavailable" response rather than a silent load forever.
 

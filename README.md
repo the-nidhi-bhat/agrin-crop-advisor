@@ -115,7 +115,7 @@ flowchart LR
     end
 
     subgraph AI["AI"]
-        G["Google Gemini API<br/>gemini-3.6-flash"]
+        G["Google Gemini API<br/>gemini-3.5-flash-lite"]
     end
 
     B -->|"authenticate"| A
@@ -153,7 +153,7 @@ flowchart LR
 
 ## Google Technologies
 
-**Google Gemini API — `gemini-3.6-flash`** is the AI engine at the heart of AgriN, invoked from Supabase Edge Functions:
+**Google Gemini API — `gemini-3.5-flash-lite`** is the AI engine at the heart of AgriN, invoked from Supabase Edge Functions:
 
 - **`diagnose`** sends the uploaded crop image (with crop context and location) to Gemini Vision, which returns a strict JSON diagnosis: disease, visible symptoms, treatment advisory, and a confidence label (`High | Medium | Low`) only when the model provides one.
 - **`advisory`** asks Gemini for a focused, plain-language treatment plan the farmer can start with locally available resources.
@@ -286,10 +286,11 @@ The responsive app on a mobile viewport.
 | Auth | Supabase Auth (email/password, JWT, RLS) |
 | Storage | Supabase Storage (private bucket) |
 | Edge Functions | Supabase Edge Functions · Deno 2 |
-| AI | Google Gemini API (`gemini-3.6-flash`), server-side only |
+| AI | Google Gemini API (`gemini-3.5-flash-lite`), server-side only |
 | TTS | Web Speech API (device voices) |
 | Routing | react-router-dom |
 | Testing | Vitest + React Testing Library, oxlint |
+| AI model | Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) |
 
 ---
 
@@ -370,11 +371,11 @@ Real values are never committed — `.env.local` and `supabase/functions/.env` a
 
 Verified against the current repository:
 
-- **`npm run test`** — **101 tests passing across 12 files** (Vitest + React Testing Library): auth, scan flow, crop selection, language configuration and translation, result rendering, and TTS behaviour.
-- **`npm run lint`** — no errors (oxlint; existing informational warnings only).
+- **`npm run test`** — **122 tests passing across 13 files** (Vitest + React Testing Library): auth, scan flow, crop selection, language configuration and translation, result rendering, and TTS behaviour.
+- **`npm run lint`** — no errors (oxlint may report informational Fast Refresh warnings).
 - **`npm run build`** — type-check (`tsc -b`) and production build succeed.
-- **Browser verification** — automated sweeps across **4 viewports (desktop 1440/1280, tablet 768, mobile 390)** in **light and dark themes**: sign in / sign up / sign out / password reset, the full scan flow with honest progress stages, language selection + persistence, light/dark theme persistence, and no horizontal overflow on any page. Hindi-language UI was spot-checked.
-- **End-to-end (real AI)** — the golden path (Tomato → real leaf photo → Gemini diagnosis → advisory → language guidance → Crop Health) was verified live during development. Gemini's free-tier quota limits how often real scans can run; when spent, the app says so honestly.
+- **Browser verification** — component and unit suites run in jsdom. Responsive browser automation is required before deployment and is not claimed here until run.
+- **End-to-end (real AI)** — real Supabase/Gemini verification requires Docker infrastructure and live credentials. It is therefore reported as a deployment-time blocker, not as locally passed.
 
 ---
 

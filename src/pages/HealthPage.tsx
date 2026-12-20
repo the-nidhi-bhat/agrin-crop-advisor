@@ -13,7 +13,7 @@ import {
   HEALTH_STATE_LABEL,
   HEALTH_STATE_META,
   type HealthState,
-} from '../components/scan/ScanResult';
+} from '../lib/health';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';

@@ -10,7 +10,7 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Field, controlClass } from '../components/ui/Field';
 import { SectionHeader } from '../components/ui/SectionHeader';
-import { useAuth } from '../hooks/useAuth';
+import { useAuth } from '../hooks/authContext';
 import { CROPS } from '../lib/crops';
 import { supabase } from '../lib/supabase';
 import { useT } from '../lib/strings';

@@ -5,7 +5,7 @@ import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { SectionHeader } from '../components/ui/SectionHeader';
 import { useLanguage } from '../hooks/useLanguage';
-import { useAuth } from '../hooks/useAuth';
+import { useAuth } from '../hooks/authContext';
 import { usePresentation, type PresentationSetting } from '../hooks/usePresentation';
 import { useTheme, type ThemeSetting } from '../hooks/useTheme';
 import { useT } from '../lib/strings';

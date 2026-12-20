@@ -4,7 +4,7 @@ import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Field, controlClass } from '../components/ui/Field';
 import { Brand } from '../components/layout/Brand';
-import { useAuth } from '../hooks/useAuth';
+import { useAuth } from '../hooks/authContext';
 import { useT, type StringKey } from '../lib/strings';
 
 export type AuthMode = 'signin' | 'signup' | 'forgot';
