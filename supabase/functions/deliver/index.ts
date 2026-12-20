@@ -61,7 +61,7 @@ Text to translate:
     let translatedAdvisory = "";
     try {
       translatedAdvisory = await callGemini(prompt);
-    } catch (err) {
+    } catch {
       throw httpError("internal", "Failed to translate advisory.");
     }
 

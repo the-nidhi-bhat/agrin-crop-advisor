@@ -130,6 +130,13 @@ export function ScanPage() {
       setError(t('scan.errConnecting'));
       return;
     }
+    if (phone.trim()) {
+      const digits = phone.replace(/\D/g, '');
+      if (!/^[+\d][\d\s\-().]{6,24}$/.test(phone.trim()) || digits.length < 7 || digits.length > 15) {
+        setError(t('scan.phoneInvalid'));
+        return;
+      }
+    }
 
     submitting.current = true;
     setError(null);
