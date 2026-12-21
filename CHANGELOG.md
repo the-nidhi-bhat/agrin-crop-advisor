@@ -4,7 +4,8 @@
 
 - Added route-level lazy loading and a clear missing-Supabase-configuration error.
 - Enabled local Supabase anonymous sign-ins.
-- Added optional phone-number validation.
+- Retired SMS and phone collection. Added bilingual guidance and Unicode crop names.
+- Added private upload reservations, owner checks and concurrent quota tests.
 - Split auth and health helpers to remove Fast Refresh warnings.
 - Updated React Router and build dependencies to patched releases.
 - Added CI verification for lint, tests, build, and production dependency audit.

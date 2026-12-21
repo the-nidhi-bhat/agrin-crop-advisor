@@ -1,4 +1,9 @@
-# AgriX — AI-Powered Crop Health Companion
+# AgriX | Crop health guidance in English and Hindi
+
+[![CI](https://github.com/the-nidhi-bhat/agrin-crop-advisor/actions/workflows/ci.yml/badge.svg)](https://github.com/the-nidhi-bhat/agrin-crop-advisor/actions/workflows/ci.yml)
+[Website](https://agrin-crop-advisor.vercel.app) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API_CONTRACT.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+
+![AgriX landing page](docs/screenshots/overview.jpg)
 
 **Release candidate.** The browser requires the upload reservation migration. Read the [release checks and rollout plan](docs/RELEASE.md) before deploying.
 
@@ -232,38 +237,15 @@ There is an important distinction:
 
 ---
 
-## Demo
+## Try a scan
 
-- **Demo video:** coming before submission.
-- **Live application:** deployed URL to be added before submission.
+Open the scanner, select a crop or enter its local name, and choose a clear leaf photo. Include the affected edge and healthy tissue. If the result is uncertain, retake the photo in daylight. Switch to Hindi for translated guidance or use the speaker control when a matching device voice is available.
 
-See [release evidence](docs/RELEASE.md) for the boundaries of hosted testing.
+| Crop selection in Hindi | Example assessment in English |
+| --- | --- |
+| <img src="docs/screenshots/scan-hi.jpg" width="300" alt="Hindi crop and photo controls"> | <img src="docs/screenshots/example-report.jpg" width="300" alt="Illustrative report with low confidence"> |
 
-> Because Gemini operates on a free-tier quota, the demo may occasionally hit a fair-use limit; the app then shows an honest message and the retry path, never a fabricated result.
-
----
-
-## Screenshots
-
-Historical captures from the earlier interface.
-
-![Landing — light](docs/screenshots/landing-light.png)
-
-The premium landing page in light mode, with hero imagery.
-
-![Landing — dark](docs/screenshots/landing-dark.png)
-
-The dark theme applied to the landing page.
-
-![Scan](docs/screenshots/scan.png)
-
-The scan form: crop selector, photo upload with live preview, and optional location field.
-
-![Mobile](docs/screenshots/mobile.png)
-
-The responsive app on a mobile viewport.
-
----
+These release candidate captures use a simulated report. The hosted site may run an older version until [release checks](docs/RELEASE.md) pass.
 
 ## Tech Stack
 
@@ -281,23 +263,31 @@ The responsive app on a mobile viewport.
 | TTS | Web Speech API (device voices) |
 | Routing | react-router-dom |
 | Testing | Vitest + React Testing Library, oxlint |
-| AI model | Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) |
 
 ---
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Upload fails before analysis | Check the session, 5 MiB limit, supported raster type and reservation migration. |
+| Guidance is unavailable | Check server-side Gemini configuration and quota. Avoid repeated submissions. |
+| Reset link opens the wrong site | Match the Auth redirect allowlist to the frontend origin and recovery route. |
+| History appears empty | Check the signed-in identity. Guest history belongs to the original session. |
 
 ## Local Development
 
 ### Prerequisites
 
-- **Node.js 18+** (built against Node 24)
+- **Node.js 24**
 - **Docker Desktop** (for the local Supabase stack)
-- **Supabase CLI** (`npm i -g supabase`, or pinned via `npx supabase`)
+- **Supabase CLI** (included with npm ci)
 - A **Google Gemini API key** for real AI calls (optional — everything else works without it)
 
 ### 1. Install dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
 ### 2. Start the local Supabase stack
