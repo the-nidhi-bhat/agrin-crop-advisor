@@ -32,7 +32,7 @@ The specialist security-review agent reported no confirmed vulnerabilities in it
 | Prompt-injection handling | Partial | Unit tests confirm image/model data is framed as untrusted; no live Gemini adversarial test was run |
 | Gemini integration and key secrecy | Blocked | No hosted requests were made; the Gemini key is read only from server-side `GEMINI_API_KEY` |
 | Error and log redaction | Pass (unit) | Deno test confirms unexpected error details are not returned; logs omit provider/database messages and user content |
-| Browser security headers | Partial | Vercel configuration parses; production response headers have not been verified |
+| Browser security headers | Partial | PR preview returns HTTP 200 with CSP, HSTS, X-Frame-Options, nosniff, Referrer-Policy, and Permissions-Policy; production behavior remains unverified |
 | Secret exposure in repository/history | Pass (pattern scan) | Scanned 362 unique history blobs and 126 current tracked/untracked source files, excluding environment files and build/dependency directories; no credential-pattern matches. No non-example environment files are tracked. The example environment file contains public Supabase configuration placeholders only. This is a targeted pattern scan, not provider-side credential validation. |
 | Dependency audit | Pass | `npm audit` and `npm audit --omit=dev` report 0 vulnerabilities |
 | Frontend compatibility | Blocked | Separate frontend work must remove legacy languages, phone/SMS UI, and `deliver` invocation; see `docs/API_CONTRACT.md` |
@@ -51,6 +51,7 @@ The specialist security-review agent reported no confirmed vulnerabilities in it
 | Redacted secret scan | PASS — 362 history blobs and 126 current source files scanned; no credential-pattern matches; environment files excluded |
 | `npx supabase test db` | BLOCKED — local database connection refused at `127.0.0.1:54322`; Docker daemon unavailable |
 | Local browser smoke at 390 px | PASS — external theme initializer loaded; no horizontal overflow; user sees a readable Supabase-unavailable state |
+| PR preview security headers | PASS — HTTPS preview returned HTTP 200 with the configured CSP and security headers; preview only, not production |
 | Hosted Supabase/Gemini acceptance | BLOCKED — no hosted calls or production changes authorized in this pass |
 
 ## Deployment and data boundary
