@@ -13,6 +13,7 @@ export function LanguageSelector({ value, onChange }: LanguageSelectorProps) {
   const moveFocus = (fromIndex: number, diff: number) => {
     const next = (fromIndex + diff + LANGUAGES.length) % LANGUAGES.length;
     refs.current[next]?.focus();
+    onChange(LANGUAGES[next].id);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
@@ -29,11 +30,11 @@ export function LanguageSelector({ value, onChange }: LanguageSelectorProps) {
         break;
       case 'Home':
         e.preventDefault();
-        refs.current[0]?.focus();
+        moveFocus(index, -index);
         break;
       case 'End':
         e.preventDefault();
-        refs.current[LANGUAGES.length - 1]?.focus();
+        moveFocus(index, LANGUAGES.length - 1 - index);
         break;
     }
   };
@@ -50,6 +51,7 @@ export function LanguageSelector({ value, onChange }: LanguageSelectorProps) {
             }}
             type="button"
             role="radio"
+            lang={language.id}
             aria-checked={selected}
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(language.id)}
@@ -72,9 +74,6 @@ export function LanguageSelector({ value, onChange }: LanguageSelectorProps) {
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-bold">{language.nativeName}</span>
-              <span className={`block truncate text-xs ${selected ? 'text-primary-soft' : 'text-muted'}`}>
-                {language.name}
-              </span>
             </span>
           </button>
         );

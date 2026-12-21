@@ -142,6 +142,23 @@ describe('ScanPage — submit validation', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('requires a valid custom crop and keeps the selected photo when returning to presets', async () => {
+    const { container } = render(<MemoryRouter initialEntries={['/scan?crop=custom']}>
+      <AuthProvider><ScanPage /></AuthProvider>
+    </MemoryRouter>);
+    const input = await screen.findByLabelText('Crop name in English');
+    choosePhoto(container);
+    const submit = screen.getByRole('button', { name: 'Scan crop' });
+    expect(submit).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'आम' } });
+    expect(submit).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'Mango' } });
+    expect(submit).toBeEnabled();
+    fireEvent.click(screen.getByRole('radio', { name: /Cotton/ }));
+    expect(input).not.toBeInTheDocument();
+    expect(submit).toBeEnabled();
+  });
+
   it('rejects an invalid optional phone number before upload', async () => {
     const { container } = render(
       <MemoryRouter>

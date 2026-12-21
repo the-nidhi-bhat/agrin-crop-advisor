@@ -1,4 +1,4 @@
-
+import { confidenceLabel, conditionLabel } from '../../lib/reading';
 import { cropLabel } from '../../lib/cropLabel';
 import {
   ArrowLeft,
@@ -18,17 +18,14 @@ import { pickVoice, useTTS } from '../../hooks/useTTS';
 import { translateAdvisory, type TranslateResult } from '../../lib/translate';
 import { Badge } from '../ui/Badge';
 import { Button } from '../ui/Button';
-import { Card } from '../ui/Card';
 import { controlClass } from '../ui/Field';
 import { useT } from '../../lib/strings';
 
 import { EvidenceSection } from './EvidenceSection';
-import { ActionPlan } from './ActionPlan';
 import {
   confidenceTone,
   healthState,
   HEALTH_STATE_LABEL,
-  HEALTH_STATE_META,
 } from '../../lib/health';
 
 export interface ScanResultData {
@@ -48,7 +45,6 @@ interface ScanResultProps {
   imageUrl?: string | null;
   onReset: () => void;
 }
-
 
 function SectionTitle({ n, children }: { n: string; children: ReactNode }) {
   return (
@@ -74,7 +70,6 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
   const [langId, setLangId] = useState<string>(() => language.id);
   const [translations, setTranslations] = useState<Record<string, string>>(() => ({
     en: result.advisory,
-
   }));
   const [isTranslating, setIsTranslating] = useState(false);
   const [translateError, setTranslateError] = useState<{
@@ -84,10 +79,8 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
   const requestRef = useRef(0);
 
   const state = healthState(result?.disease);
-  const stateMeta = state ? HEALTH_STATE_META[state] : null;
-  
 
-  const guidanceAvailable = Boolean(result?.advisory);
+  const guidanceAvailable = Boolean(result?.advisory?.trim());
   const currentLanguage = getLanguageById(langId);
 
   // `shownLangId` is the language whose text we actually have. While a chosen
@@ -113,24 +106,29 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
   useEffect(() => {
     if (bootedRef.current) return;
     bootedRef.current = true;
-    if (!translations[langId]) void chooseGuidanceLanguage(langId);
+    if (guidanceAvailable && !translations[langId]) void chooseGuidanceLanguage(langId);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const chooseGuidanceLanguage = async (id: string) => {
+    const request = ++requestRef.current;
     const previous = langId;
     setLangId(id);
     stop();
     setTranslateError(null);
     if (translations[id]) {
+      setIsTranslating(false);
       setLanguage(id);
       return;
     }
-    const request = ++requestRef.current;
+
     setIsTranslating(true);
     try {
       const translation: TranslateResult = await translateAdvisory(result.id, id);
       if (requestRef.current !== request) return;
+      if (!translation.translatedText?.trim() || translation.language !== id) {
+        throw new Error(t('result.couldNotLoadFallback'));
+      }
       setLanguage(id);
       setTranslations((prev) => ({ ...prev, [id]: translation.translatedText }));
     } catch (err) {
@@ -156,7 +154,7 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
       : null;
 
   const guidanceCard = (
-    <Card className="border-line bg-surface">
+    <div className="advice-body">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="font-bold text-ink">{t('result.languageGuidance')}</h3>
@@ -186,11 +184,11 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
           <p className="mt-3 text-xs font-semibold text-muted">
             {t('result.guidanceLabel', { language: languageName(shownLanguage.id) })}
           </p>
-
+          <p lang={shownLangId} className="advisory-copy" aria-live="polite">{guidanceText}</p>
         </>
       )}
       {isTranslating && (
-        <p className="mt-2 text-xs font-medium text-muted">
+        <p aria-live="polite" className="mt-2 text-sm font-medium text-muted">
           {t('result.loadingGuidance', { language: languageName(currentLanguage.id) })}
         </p>
       )}
@@ -208,7 +206,7 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
           <button
             type="button"
             onClick={retryTranslation}
-            className="font-bold underline underline-offset-2"
+            className="min-h-11 font-bold underline underline-offset-2"
           >
             {t('common.tryAgain')}
           </button>
@@ -228,8 +226,13 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
           }
         >
           {isSpeaking ? <VolumeX size={17} aria-hidden /> : <Volume2 size={17} aria-hidden />}
-          {isSpeaking ? t('result.playing') : t('result.play')}
+          {isSpeaking ? t('result.playing') : t('result.play')}{canPlay && ' · ' + languageName(spokenLanguage.id)}
         </Button>
+        {canPlay && !voiceAvailable && (
+          <p className="mt-2 font-semibold" aria-live="polite">
+            {locale === 'hi' ? 'ऑडियो अंग्रेज़ी में चलेगा।' : 'Playback will use the English guidance.'}
+          </p>
+        )}
         {!voiceAvailable && isSupported && (
           <p className="mt-2 text-xs text-muted">
             {t('result.voiceMissing', { language: languageName(shownLanguage.id) })}
@@ -239,7 +242,7 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
           <p className="mt-2 text-xs text-muted">{t('result.audioUnavailable')}</p>
         )}
       </div>
-    </Card>
+    </div>
   );
 
   const tail = (
@@ -288,185 +291,75 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
       </div>
     </>
   );
-
-
-  const uncertain = !state || state === 'unrecognized' || result.confidence?.toLowerCase() === 'low';
   const hi = locale === 'hi';
-  const summary = (
-    <div className="assessment" data-state={uncertain ? 'uncertain' : state} role="note">
-      <Info aria-hidden size={22} />
-      <p>{uncertain
-        ? (hi ? 'नतीजा स्पष्ट नहीं है। अच्छी रोशनी में फिर से तस्वीर लें और उपचार से पहले कृषि अधिकारी से पूछें।'
-          : 'This reading is uncertain. Retake the photo in good light and check with a local agricultural officer before treatment.')
-        : state === 'healthy'
-          ? (hi ? 'तस्वीर में पत्ती स्वस्थ लग रही है। बदलाव पर नज़र रखें।' : 'The leaf appears healthy in this photo. Keep watching for changes.')
-          : (hi ? 'संभावित समस्या। उपचार से पहले इसकी पुष्टि कराएँ।' : 'Possible problem. Confirm the cause before starting treatment.')}</p>
-    </div>
-  );
-
-  if (presentation === 'simple') {
-    return (
-      <div className="mx-auto w-full max-w-2xl space-y-6">
-        <div className="space-y-2">
-          <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
-            {t('result.eyebrow', { crop: cropLabel(crop, locale) })}
-          </p>
-          <h1 className="text-3xl font-extrabold tracking-tight text-ink">{t('result.title')}</h1>
-          <p className="text-sm text-muted">{t('result.caveat')}</p>
-        </div>
-        {summary}
-
-        {/* What AgriN found */}
-        <Card className="border-line bg-surface">
-          <p className="text-xs font-bold uppercase tracking-wide text-primary">
-            {t('result.simpleFound')}
-          </p>
-          <div className="mt-3 flex items-start gap-4">
-            {imageUrl && (
-              <img
-                src={imageUrl}
-                alt={t('result.photoAlt', { crop: cropLabel(crop, locale) })}
-                className="themed-photo h-24 w-24 shrink-0 rounded-card border border-line object-cover"
-              />
-            )}
-            <div className="min-w-0 flex-1 space-y-2">
-              {(!uncertain || state === 'unrecognized') && stateMeta && state !== null && (
-                <p className={`flex items-center gap-2 text-sm font-semibold ${stateMeta.text}`}>
-                  <span className={`h-2 w-2 shrink-0 rounded-full ${stateMeta.dot}`} aria-hidden />
-                  {t(HEALTH_STATE_LABEL[state])}
-                </p>
-              )}
-              <h2 className="text-2xl font-bold tracking-tight text-ink">{uncertain && state === 'healthy' ? (hi ? 'फिर से जाँचें' : 'Check again') : result.disease}</h2>
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-sunken px-2.5 py-0.5 text-xs font-semibold text-muted">
-                  {cropLabel(crop, locale)}
-                </span>
-                {result.confidence && (
-                  <Badge tone={confidenceTone(result.confidence)}>
-                    {t('result.confidence', { value: result.confidence })}
-                  </Badge>
-                )}
-                <Badge tone="neutral">{t('result.aiAssisted')}</Badge>
-              </div>
-            </div>
-          </div>
-        </Card>
-
-        {/* What you may notice */}
-        <EvidenceSection simple symptoms={result.symptoms} crop={crop} />
-
-        {/* What to do now */}
-        {result.advisory && <ActionPlan advisory={guidanceText} lang={shownLangId} />}
-
-        {/* Keep watching */}
-        <Card>
-          <div className="flex items-start gap-3">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-              <Sprout size={22} aria-hidden />
-            </span>
-            <div className="min-w-0">
-              <h3 className="text-lg font-bold text-ink">{t('result.simpleWatch')}</h3>
-              <p className="mt-1 text-sm leading-relaxed text-muted">{t('result.monitoringCopy')}</p>
-              <Button size="lg" to="/health" className="mt-4">
-                <Sprout size={17} aria-hidden />
-                {t('result.watchCta')}
-              </Button>
-            </div>
-          </div>
-        </Card>
-
-        {guidanceAvailable && guidanceCard}
-        {tail}
-      </div>
-    );
-  }
+  const uncertain = !state || state === 'unrecognized' || result.confidence?.toLowerCase() === 'low';
+  const confidence = result.confidence && confidenceLabel(result.confidence, locale);
+  const condition = conditionLabel(result.disease, result.confidence, locale);
+  const simple = presentation === 'simple';
+  const label = cropLabel(crop, locale);
 
   return (
-    <div className="mx-auto w-full max-w-2xl space-y-6">
-      {/* Result header */}
-      <div className="space-y-2">
-        <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
-          {t('result.eyebrow', { crop: cropLabel(crop, locale) })}
-        </p>
-        <h1 className="text-3xl font-extrabold tracking-tight text-ink">
-          {t('result.title')}
-        </h1>
-        <p className="text-sm text-muted">{t('result.caveat')}</p>
-      </div>
-
-      {/* Scan → Understand → Act → Monitor */}
-      {summary}
-
-      {/* 01 — Diagnosis */}
-      <Card className="border-line bg-surface">
-        <SectionTitle n="01">{t('result.diagnosis')}</SectionTitle>
-        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
-          {imageUrl && (
-            <img
-              src={imageUrl}
-              alt={t('result.photoAlt', { crop: cropLabel(crop, locale) })}
-              className="themed-photo h-24 w-24 shrink-0 rounded-card border border-line object-cover"
-            />
+    <article className="report" data-state={uncertain ? 'uncertain' : state}>
+      <header>
+        <p className="eyeline">{t('result.eyebrow', { crop: label })}</p>
+        <h1 tabIndex={-1}>{t('result.title')}</h1>
+        <p className="text-muted">{t('result.caveat')}</p>
+      </header>
+      <section className="finding">
+        {imageUrl && (
+          <img src={imageUrl} alt={t('result.photoAlt', { crop: label })} />
+        )}
+        <div>
+          {simple ? <p className="eyeline">{t('result.simpleFound')}</p>
+            : <SectionTitle n="01">{t('result.diagnosis')}</SectionTitle>}
+          {(!uncertain || state === 'unrecognized') && state && (
+            <p className="finding-state">{t(HEALTH_STATE_LABEL[state])}</p>
           )}
-          <div className="min-w-0 flex-1 space-y-2.5">
-            {(!uncertain || state === 'unrecognized') && stateMeta && state !== null && (
-              <p className={`flex items-center gap-2 text-sm font-semibold ${stateMeta.text}`}>
-                <span className={`h-2 w-2 shrink-0 rounded-full ${stateMeta.dot}`} aria-hidden />
-                {t(HEALTH_STATE_LABEL[state])}
-              </p>
+          <h3>{condition}</h3>
+          <div className="finding-tags">
+            <span>{label}</span>
+            {confidence && (
+              <Badge tone={confidenceTone(result.confidence)}>
+                {t('result.confidence', { value: confidence })}
+              </Badge>
             )}
-            <h3 className="text-2xl font-bold tracking-tight text-ink">{uncertain && state === 'healthy' ? (hi ? 'फिर से जाँचें' : 'Check again') : result.disease}</h3>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="rounded-full bg-sunken px-2.5 py-0.5 text-xs font-semibold text-muted">
-                {cropLabel(crop, locale)}
-              </span>
-              {result.confidence && (
-                <Badge tone={confidenceTone(result.confidence)}>
-                  {t('result.confidence', { value: result.confidence })}
-                </Badge>
-              )}
-              <Badge tone="neutral">{t('result.aiAssisted')}</Badge>
-            </div>
+            <Badge tone="neutral">{t('result.aiAssisted')}</Badge>
           </div>
         </div>
-      </Card>
-
-      {/* 02 — Why this result (concise evidence, never invented) */}
-      <EvidenceSection number="02" symptoms={result.symptoms} crop={crop} />
-
-      {/* 03 — Advisory */}
-      {result.advisory && (
-        <Card className="border-primary/20">
-          <SectionTitle n="03">{t('result.whatToDo')}</SectionTitle>
-          <p lang={shownLangId} className="mt-3 border-l-2 border-primary/30 pl-4 text-[15px] leading-relaxed text-ink/85">
-            {guidanceText}
-          </p>
-        </Card>
+        <div className="assessment" data-state={uncertain ? 'uncertain' : state} role="note">
+          <Info aria-hidden size={22} />
+          <p>{uncertain
+            ? (hi ? 'नतीजा स्पष्ट नहीं है। अच्छी रोशनी में फिर से तस्वीर लें और उपचार से पहले कृषि अधिकारी से पूछें।'
+              : 'This reading is uncertain. Retake the photo in good light and check with a local agricultural officer before treatment.')
+            : state === 'healthy'
+              ? (hi ? 'तस्वीर में पत्ती स्वस्थ लग रही है। बदलाव पर नज़र रखें।' : 'The leaf appears healthy in this photo. Keep watching for changes.')
+              : (hi ? 'संभावित समस्या। उपचार से पहले इसकी पुष्टि कराएँ।' : 'Possible problem. Confirm the cause before starting treatment.')}</p>
+        </div>
+      </section>
+      <EvidenceSection simple={simple} number={simple ? undefined : '02'} symptoms={result.symptoms} crop={label} />
+      {guidanceAvailable ? (
+        <section className="guidance">
+          {simple ? <h2>{t('result.actionNow')}</h2> : <SectionTitle n="03">{t('result.whatToDo')}</SectionTitle>}
+          {guidanceCard}
+        </section>
+      ) : (
+        <p className="assessment" data-state="uncertain">
+          {hi ? 'सलाह उपलब्ध नहीं है। स्थानीय कृषि अधिकारी से संपर्क करें।' :
+            'No guidance was returned. Ask your local agricultural officer for help.'}
+        </p>
       )}
-
-      {/* 04 — Monitor */}
-      <Card>
-        <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
-            <Sprout size={22} aria-hidden />
-          </span>
-          <div className="min-w-0">
-            <SectionTitle n="04">{t('result.monitoring')}</SectionTitle>
-            <p className="mt-2 text-sm leading-relaxed text-muted">
-              {t('result.monitoringCopy')}
-            </p>
-            <Button variant="subtle" size="md" to="/health" className="mt-4">
-              <Sprout size={17} aria-hidden />
-              {t('result.viewHealth')}
-            </Button>
-          </div>
+      <section className="follow-up">
+        <Sprout size={26} aria-hidden />
+        <div>
+          {simple ? <h2>{t('result.simpleWatch')}</h2> : <SectionTitle n="04">{t('result.monitoring')}</SectionTitle>}
+          <p className="mt-2 text-muted">{t('result.monitoringCopy')}</p>
+          {simple && <p className="mt-2">{t('result.seekHelpCopy')}</p>}
+          <Button variant="subtle" size="md" to="/health" className="mt-4">
+            {t(simple ? 'result.watchCta' : 'result.viewHealth')}
+          </Button>
         </div>
-      </Card>
-
-      {/* Guidance language — English and Hindi, persisted, translated on demand */}
-      {guidanceAvailable && guidanceCard}
-
+      </section>
       {tail}
-    </div>
+    </article>
   );
 }

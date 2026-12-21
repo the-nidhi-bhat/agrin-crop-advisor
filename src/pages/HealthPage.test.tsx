@@ -70,6 +70,19 @@ describe('HealthPage — empty state', () => {
 });
 
 describe('HealthPage — real history', () => {
+  it('keeps repeat scans together when the crop name is translated', async () => {
+    localStorage.setItem('agrin_language', 'hi');
+    try {
+      mockDiagnosesQuery(scanFixture.map(scan => ({ ...scan, image_path: '' })), null);
+      renderPage();
+      const headings = await screen.findAllByRole('heading', { name: 'टमाटर' });
+      expect(headings).toHaveLength(1);
+      expect(screen.getByText(/2 स्कैन/)).toBeInTheDocument();
+    } finally {
+      localStorage.removeItem('agrin_language');
+    }
+  });
+
   it('renders current status, monitor note, and scans grouped by crop', async () => {
     mockDiagnosesQuery(scanFixture, null);
     mockSignedUrl.mockImplementation(async (path: string) => ({ data: { signedUrl: `https://obj/${path}` }, error: null }));

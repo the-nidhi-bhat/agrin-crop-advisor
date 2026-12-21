@@ -222,6 +222,32 @@ describe('ScanResult — guidance language and audio', () => {
     speechStub().getVoices.mockReturnValue(langs.map((lang) => ({ lang })));
   };
 
+  it.each(['simple', 'detailed'])('keeps complete advice visible through pending and failed translation in %s mode', async mode => {
+    localStorage.setItem('agrin_presentation', mode);
+    let fail!: (error: Error) => void;
+    mockTranslate.mockReturnValue(new Promise((_, reject) => { fail = reject; }));
+    renderResult();
+    const advice = () => screen.getByText(makeResult().advisory);
+    fireEvent.change(languageSelect(), { target: { value: 'hi' } });
+    expect(advice()).toHaveAttribute('lang', 'en');
+    fail(new Error('Offline'));
+    await screen.findByRole('alert');
+    expect(advice()).toBeVisible();
+    expect(advice().closest('section')).toContainElement(languageSelect());
+    localStorage.removeItem('agrin_presentation');
+  });
+
+  it('ignores a late translation after returning to English', async () => {
+    mockTranslate.mockResolvedValue({ language: 'hi', translatedText: HINDI_TEXT });
+    renderResult();
+    fireEvent.change(languageSelect(), { target: { value: 'hi' } });
+    fireEvent.change(languageSelect(), { target: { value: 'en' } });
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByText(HINDI_TEXT)).toBeNull();
+    expect(languageSelect()).toHaveValue('en');
+    expect(localStorage.getItem('agrin_language')).toBe('en');
+  });
+
   it('shows English guidance by default with both languages to choose from', () => {
     renderResult();
     const select = languageSelect() as HTMLSelectElement;

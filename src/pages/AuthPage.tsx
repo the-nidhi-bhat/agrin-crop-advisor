@@ -1,7 +1,9 @@
+import { localizedAuthMessage } from '../lib/humanizeAuthError';
+import { useLanguage } from '../hooks/useLanguage';
 import { LanguageSwitch } from '../components/layout/LanguageSwitch';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
+import { ArrowLeft, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { Button } from '../components/ui/Button';
 import { Field, controlClass } from '../components/ui/Field';
 import { Brand } from '../components/layout/Brand';
@@ -70,15 +72,16 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
   const { user, pendingRecovery, signIn, signUp, signOut, requestPasswordReset, updatePassword } =
     useAuth();
   const t = useT();
+  const { language } = useLanguage();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
   const [name, setName] = useState('');
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<string, StringKey>>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
+  const [notice, setNotice] = useState<StringKey | null>(null);
 
   const isRecovery = mode === 'signin' && pendingRecovery;
 
@@ -87,16 +90,16 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     setFormError(null);
     setFieldErrors({});
 
-    const errors: Record<string, string> = {};
+    const errors: Partial<Record<string, StringKey>> = {};
     const trimmedEmail = email.trim();
 
     if (mode === 'signup' || isRecovery) {
-      if (password.length < 8) errors.password = t('auth.errShortPassword');
-      if (confirm !== password) errors.confirm = t('auth.errMismatch');
+      if (password.length < 8) errors.password = 'auth.errShortPassword';
+      if (confirm !== password) errors.confirm = 'auth.errMismatch';
     }
     if (!isRecovery && (mode === 'forgot' || mode === 'signin' || mode === 'signup')) {
-      if (!trimmedEmail) errors.email = t('auth.errEmailEmpty');
-      else if (!EMAIL_RE.test(trimmedEmail)) errors.email = t('auth.errEmailInvalid');
+      if (!trimmedEmail) errors.email = 'auth.errEmailEmpty';
+      else if (!EMAIL_RE.test(trimmedEmail)) errors.email = 'auth.errEmailInvalid';
     }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -112,7 +115,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         if (result.error) {
           setFormError(result.error);
         } else {
-          setNotice(t('auth.passwordUpdated'));
+          setNotice('auth.passwordUpdated');
           navigate('/');
         }
         return;
@@ -139,7 +142,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       if (result.error) {
         setFormError(result.error);
       } else {
-        setNotice(t('auth.forgotSent'));
+        setNotice('auth.forgotSent');
       }
     } finally {
       setSubmitting(false);
@@ -156,11 +159,11 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           : t('auth.welcomeTitle');
 
   return (
-    <div className="account grid min-h-dvh lg:grid-cols-[1fr_1.05fr]">
+    <main className="account grid min-h-dvh lg:grid-cols-[1fr_1.05fr]">
       <div className="hidden items-center justify-center bg-primary p-10 lg:flex">
         <div className="max-w-md text-on-primary">
           <div className="flex items-center gap-3">
-            <img src="/favicon.svg" alt="" aria-hidden className="h-9 w-9 rounded-[9px] bg-on-primary/95 p-1" />
+            <img src="/favicon.svg" alt="" aria-hidden className="h-9 w-9 rounded-[9px] bg-white p-1" />
             <span className="text-2xl font-extrabold tracking-tight">AgriX</span>
             <span className="rounded-full bg-on-primary/15 px-2.5 py-0.5 text-xs font-bold text-on-primary/90">
             {t('common.beta')}
@@ -184,7 +187,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-md">
           <div className="mb-8 flex items-center justify-between">
-            <a href="/"><Brand /></a>
+            <Link to="/" className="account-return" aria-label={t('nav.home')}><ArrowLeft size={18} aria-hidden /><Brand /></Link>
             <LanguageSwitch />
           </div>
 
@@ -223,7 +226,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               ) : null}
 
               {!isRecovery && (mode === 'signin' || mode === 'signup' || mode === 'forgot') && (
-                <Field label={t('auth.email')} htmlFor="auth-email" error={fieldErrors.email}>
+                <Field label={t('auth.email')} htmlFor="auth-email" error={fieldErrors.email && t(fieldErrors.email)}>
                   <input
                     id="auth-email"
                     aria-invalid={Boolean(fieldErrors.email)}
@@ -243,7 +246,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   label={t('auth.password')}
                   value={password}
                   onChange={setPassword}
-                  error={fieldErrors.password}
+                  error={fieldErrors.password && t(fieldErrors.password)}
                   autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
                   showLabel={t('auth.showPassword')}
                   hideLabel={t('auth.hidePassword')}
@@ -256,7 +259,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   label={t('auth.confirmPassword')}
                   value={confirm}
                   onChange={setConfirm}
-                  error={fieldErrors.confirm}
+                  error={fieldErrors.confirm && t(fieldErrors.confirm)}
                   autoComplete="new-password"
                   showLabel={t('auth.showPassword')}
                   hideLabel={t('auth.hidePassword')}
@@ -265,12 +268,12 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
 
               {formError ? (
                 <p role="alert" className="rounded-control bg-danger-soft px-3 py-2.5 text-sm font-medium text-danger">
-                  {formError}
+                  {localizedAuthMessage(formError, language.id)}
                 </p>
               ) : null}
               {notice ? (
                 <p role="status" className="rounded-control bg-primary-soft px-3 py-2.5 text-sm font-medium text-primary-deep">
-                  {notice}
+                  {t(notice)}
                 </p>
               ) : null}
 
@@ -329,6 +332,6 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           ) : null}
         </div>
       </div>
-    </div>
+    </main>
   );
 }

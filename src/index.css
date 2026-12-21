@@ -3,6 +3,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
+  --display: Georgia, "Noto Sans Devanagari", serif;
   color-scheme: light;
 
   /* Warm agricultural editorial palette */
@@ -208,12 +209,12 @@
   text-wrap: balance;
 }
 .account > div:first-child {
-  background:linear-gradient(#062f24aa,#052d24f5),url('/landing/hero-3.jpg') center/cover;
+
   --agrin-on-primary:#fff;
   color:white;
 }
 .account h1, .workspace h1 { font-size:clamp(2rem,3.5vw,2.8rem); line-height:1.25; }
-.account > div:last-child > div, .workspace .rounded-card.bg-surface, .landing .rounded-card.bg-surface {
+.account > div:last-child > div, .workspace .rounded-card.bg-surface {
   box-shadow:0 6px 24px #042e1b08;
   border-radius:1.25rem;
 }
@@ -236,7 +237,6 @@
 }
 .workspace [role=alert], .account [role=alert] { border-inline-start:3px solid var(--agrin-danger); padding-inline-start:.75rem; }
 .workspace .rounded-card:has(> h3) > h3 { font-size:1.125rem; }
-.workspace .rounded-card:has(#guidance-language) { border-top:4px solid var(--agrin-primary); }
 .workspace #guidance-language { min-height:44px; max-width:100%; }
 .workspace [aria-live] { overflow-wrap:anywhere; }
 @media (min-width:640px) {
@@ -258,8 +258,8 @@
 .workspace .rail nav a[aria-current] {background:#daf28f;color:#123023;}
 .workspace .rail > div:last-child { border-top:1px solid #527469; background:transparent; border-radius:0; }
 .workspace :is(.preferences,.journal,.scanner)>div:first-child {padding-block:1rem 1.5rem;border-bottom:1px solid var(--agrin-line);}
-.workspace :is(.preferences,.journal,.scanner)>div:first-child h2 {
-  font: 500 clamp(2rem,4vw,3.8rem)/1.15 Georgia, "Noto Sans Devanagari", serif;
+.workspace :is(.preferences,.journal,.scanner)>div:first-child h1 {
+  font: 500 clamp(2rem,4vw,3.8rem)/1.15 var(--display);
   margin-block:.65rem;
 }
 .workspace .preferences {max-width:50rem;margin:auto;}
@@ -267,17 +267,12 @@
   background:transparent; border:none; border-bottom:1px solid var(--agrin-line);
   border-radius:0; box-shadow:none; padding:0 0 1.5rem;
 }
-.preferences h3,.journal section h3 { font-size:1.3rem; }
+.preferences h2,.journal section h3 { font-size:1.3rem; }
 .preferences dd {overflow-wrap:anywhere; min-width:0;}
 .journal .border-dashed {background:var(--agrin-surface);border:1px solid var(--agrin-line);overflow:hidden;padding-top:0;}
 .journal .border-dashed:before {content:"";width:calc(100% + 3rem);height:clamp(8rem,18vw,14rem);background:url('/landing/hero-3.jpg') center 52% /cover;margin-bottom:1.75rem;}
 .journal section li {transition:background-color .18s;}
 .journal section li:hover {background:var(--agrin-sunken);}
-.crop-choice button[role=radio] {align-items:center;text-align:center;min-height:3rem;padding:.5rem .2rem;border-radius:1rem;}
-.crop-choice button span:first-of-type {padding:0;}
-.crop-choice button svg {position:static;color:inherit;}
-.scan-panel button.border-dashed {aspect-ratio:auto;min-height:13rem;}
-.scan-panel button:has(img) {height:20rem; background:var(--agrin-sunken);}
 .scan-panel h2>span:first-child {display:inline-grid;place-items:center;flex-shrink:0;width:2rem;height:2rem;border-radius:50%;background:var(--agrin-primary-soft);}
 .scan-panel h2 {flex-wrap:wrap;}
 .scanner .photo-notes>.rounded-card {border:0; border-radius:0; box-shadow:none; background:transparent; padding:1rem 0;border-bottom:1px solid var(--agrin-line);}
@@ -296,11 +291,10 @@
 :where(.workspace,.account) :is(button,a) {transition:background-color .18s,transform .18s;}
 :where(.workspace,.account) :is(button,a):active {transform:scale(.985);}
 @media(max-width:639px){
- .workspace main .rounded-card.bg-surface:not(.p-0) { padding:1rem; }
- .workspace main .preferences>.rounded-card.bg-surface {padding-inline:0;}
+ .workspace main :where(.scanner,.journal) .rounded-card.bg-surface:not(.p-0) { padding:1rem; }
+
  .workspace main {padding-bottom:8rem;}
  .workspace .crop-choice {grid-template-columns:repeat(2,minmax(0,1fr));}
- .crop-choice button[role=radio] {flex-direction:row;gap:.3rem;}
  .journal li {gap:.5rem;}
  .account>div:last-child {padding:1.25rem;}
  .workspace .rounded-card, .workspace form, .workspace form>* {min-width:0;overflow-wrap:anywhere;}
@@ -311,4 +305,3 @@
 
 .workspace .rail a:focus-visible {outline-color:#ddf58c;}
 .workspace .rail > div:last-child {border-inline:none;border-bottom:none;}
-.workspace .crop-choice button[role=radio] {flex-direction:row;gap:.3rem;}

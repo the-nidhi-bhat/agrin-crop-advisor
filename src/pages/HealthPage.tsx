@@ -1,3 +1,6 @@
+import { confidenceLabel, conditionLabel } from '../lib/reading';
+import { Specimen } from '../components/scan/Specimen';
+import { CROPS } from '../lib/crops';
 import { cropLabel } from '../lib/cropLabel';
 import { useLanguage } from '../hooks/useLanguage';
 import {
@@ -23,22 +26,24 @@ import { EmptyState } from '../components/ui/EmptyState';
 import { SectionHeader } from '../components/ui/SectionHeader';
 import { useT } from '../lib/strings';
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, locale: string): string {
   const d = new Date(iso);
-  const time = d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-  const date = d.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+  const time = d.toLocaleTimeString(locale === 'hi' ? 'hi-IN' : 'en-IN', { hour: '2-digit', minute: '2-digit' });
+  const date = d.toLocaleDateString(locale === 'hi' ? 'hi-IN' : 'en-IN', { day: 'numeric', month: 'short' });
   return `${date}, ${time}`;
 }
 
-function scanLabel(scan: CropHealthScan, t: ReturnType<typeof useT>): string {
-  if (scan.status === 'success') return scan.disease ?? t('health.scanCompleted');
+function scanLabel(scan: CropHealthScan, locale: string, t: ReturnType<typeof useT>): string {
+  if (scan.status === 'success') {
+    return scan.disease ? conditionLabel(scan.disease, scan.confidence, locale) : t('health.scanCompleted');
+  }
   if (scan.status === 'failed') return t('health.scanFailed');
   return t('health.stillProcessing');
 }
 
 function timelineDot(scan: CropHealthScan): { dot: string; state: HealthState | null } {
   if (scan.status === 'success') {
-    const state = healthState(scan.disease);
+    const state = scan.confidence?.toLowerCase() === 'low' ? null : healthState(scan.disease);
     return { dot: state ? HEALTH_STATE_META[state].dot : 'bg-muted', state };
   }
   if (scan.status === 'failed') return { dot: 'bg-danger', state: null };
@@ -52,6 +57,7 @@ interface TimelineRowProps {
 }
 
 function TimelineRow({ scan, thumb, t }: TimelineRowProps) {
+  const locale = useLanguage().language.id;
   const { dot, state } = timelineDot(scan);
 
   return (
@@ -68,8 +74,8 @@ function TimelineRow({ scan, thumb, t }: TimelineRowProps) {
         <img
           src={thumb}
           alt={t('health.scanPhotoAlt', {
-            crop: scan.crop,
-            date: formatDate(scan.created_at),
+            crop: cropLabel(scan.crop, locale),
+            date: formatDate(scan.created_at, locale),
           })}
           loading="lazy"
           className="themed-photo h-14 w-14 shrink-0 rounded-card border border-line bg-sunken object-cover"
@@ -81,7 +87,7 @@ function TimelineRow({ scan, thumb, t }: TimelineRowProps) {
       )}
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <p className="font-semibold text-ink">{scanLabel(scan, t)}</p>
+          <p className="font-semibold text-ink">{scanLabel(scan, locale, t)}</p>
           {state && scan.status === 'success' && (
             <span className={`text-xs font-semibold ${HEALTH_STATE_META[state].text}`}>
               {t(HEALTH_STATE_LABEL[state])}
@@ -89,13 +95,13 @@ function TimelineRow({ scan, thumb, t }: TimelineRowProps) {
           )}
           {scan.confidence && scan.status === 'success' && (
             <Badge tone={confidenceTone(scan.confidence)}>
-              {t('health.confidence', { value: scan.confidence })}
+              {t('health.confidence', { value: confidenceLabel(scan.confidence, locale) })}
             </Badge>
           )}
         </div>
         <p className="mt-0.5 flex items-center gap-1 text-xs text-muted">
           <Clock size={12} aria-hidden />
-          {formatDate(scan.created_at)}
+          {formatDate(scan.created_at, locale)}
         </p>
       </div>
     </li>
@@ -110,6 +116,7 @@ interface CompareProps {
 }
 
 function CompareBlock({ earlier, latest, thumbs, t }: CompareProps) {
+  const locale = useLanguage().language.id;
   const sides = [
     {
       scan: earlier,
@@ -130,7 +137,7 @@ function CompareBlock({ earlier, latest, thumbs, t }: CompareProps) {
       <p className="mt-1 text-xs text-muted">{t('health.compareNoClaim')}</p>
       <div className="mt-3 grid grid-cols-2 gap-3">
         {sides.map(({ scan, label }) => {
-          const state = healthState(scan.disease);
+          const { state } = timelineDot(scan);
           return (
             <div
               key={scan.id}
@@ -143,8 +150,8 @@ function CompareBlock({ earlier, latest, thumbs, t }: CompareProps) {
                 <img
                   src={thumbs[scan.id]}
                   alt={t('health.leafPhotoAlt', {
-                    crop: scan.crop,
-                    date: formatDate(scan.created_at),
+                    crop: cropLabel(scan.crop, locale),
+                    date: formatDate(scan.created_at, locale),
                   })}
                   loading="lazy"
                   className="themed-photo mt-2 aspect-[4/3] w-full rounded-card border border-line bg-sunken object-cover"
@@ -155,7 +162,7 @@ function CompareBlock({ earlier, latest, thumbs, t }: CompareProps) {
                 </span>
               )}
               <p className="mt-2 break-words text-sm font-semibold text-ink">
-                {scan.disease ?? t('health.scanCompleted')}
+                {scan.disease ? conditionLabel(scan.disease, scan.confidence, locale) : t('health.scanCompleted')}
               </p>
               {state && (
                 <p className={`text-xs font-semibold ${HEALTH_STATE_META[state].text}`}>
@@ -164,7 +171,7 @@ function CompareBlock({ earlier, latest, thumbs, t }: CompareProps) {
               )}
               <p className="mt-1 flex items-center gap-1 text-[11px] text-muted">
                 <Clock size={11} aria-hidden />
-                {formatDate(scan.created_at)}
+                {formatDate(scan.created_at, locale)}
               </p>
             </div>
           );
@@ -180,7 +187,7 @@ export function HealthPage() {
   const locale = useLanguage().language.id;
 
   const latest = scans?.[0];
-  const latestState = latest?.disease ? healthState(latest.disease) : null;
+  const latestState = latest ? timelineDot(latest).state : null;
   const latestSuccess =
     latest?.status === 'success'
       ? latest
@@ -210,10 +217,10 @@ export function HealthPage() {
       {error && (
         <div role="alert" className="space-y-3">
           <Card className="border-danger/30">
-            <h3 className="flex items-center gap-2 font-semibold text-danger">
+            <h2 className="flex items-center gap-2 font-semibold text-danger">
               <AlertCircle size={18} aria-hidden />
               {t('health.errorTitle')}
-            </h3>
+            </h2>
             <p className="mt-2 text-sm text-muted">{t('health.errorCopy', { error })}</p>
             <Button variant="secondary" size="md" className="mt-4" onClick={reload}>
               {t('common.tryAgain')}
@@ -245,8 +252,8 @@ export function HealthPage() {
                       <img
                         src={thumbnails[latest.id]}
                         alt={t('health.leafPhotoAlt', {
-                          crop: latest.crop,
-                          date: formatDate(latest.created_at),
+                          crop: cropLabel(latest.crop, locale),
+                          date: formatDate(latest.created_at, locale),
                         })}
                         className="themed-photo h-28 w-28 shrink-0 rounded-card border border-line bg-sunken object-cover"
                       />
@@ -254,7 +261,7 @@ export function HealthPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="text-2xl font-bold tracking-tight text-ink">
-                          {latest.disease ?? t('health.scanCompleted')}
+                          {scanLabel(latest, locale, t)}
                         </h2>
                         {latestState && latest.status === 'success' && (
                           <span
@@ -270,12 +277,12 @@ export function HealthPage() {
                         </span>
                         {latest.confidence && (
                           <Badge tone={confidenceTone(latest.confidence)}>
-                            {t('health.confidence', { value: latest.confidence })}
+                            {t('health.confidence', { value: confidenceLabel(latest.confidence, locale) })}
                           </Badge>
                         )}
                         <span className="flex items-center gap-1 text-xs text-muted">
                           <Clock size={12} aria-hidden />
-                          {formatDate(latest.created_at)}
+                          {formatDate(latest.created_at, locale)}
                         </span>
                       </div>
                     </div>
@@ -317,26 +324,39 @@ export function HealthPage() {
               </h3>
               <p className="mt-1 text-sm font-semibold text-muted">
                 {t('health.monitorCopy', {
-                  crop: latestSuccess.crop,
-                  date: formatDate(latestSuccess.created_at),
+                  crop: cropLabel(latestSuccess.crop, locale),
+                  date: formatDate(latestSuccess.created_at, locale),
                 })}
               </p>
-              <p className="mt-3 break-words leading-relaxed text-ink/80">
+              <p lang="en" className="mt-3 break-words leading-relaxed text-ink/80">
                 {latestSuccess.advisory_text}
               </p>
             </Card>
           )}
 
+          {groups.length > 1 && (
+            <nav className="journal-index" aria-label={t('nav.health')}>
+              {groups.map(({ crop, scans }, index) => {
+                const preset = CROPS.find(item => item.name === crop);
+                return (
+                  <a key={crop} href={'#journal-' + index}>
+                    {preset && <Specimen id={preset.id} />}
+                    {cropLabel(crop, locale)} · {scans.length}
+                  </a>
+                );
+              })}
+            </nav>
+          )}
           <div className="space-y-8">
-            {groups.map((group) => {
+            {groups.map((group, index) => {
               const successes = group.scans.filter((s) => s.status === 'success');
               const latestSuccessInGroup = successes[0];
               const earlier = successes[successes.length - 1];
 
               return (
-                <section key={group.crop} aria-labelledby={`health-${group.crop}`}>
+                <section id={'journal-' + index} key={group.crop} aria-labelledby={`health-${index}`}>
                   <div className="mb-1 flex flex-wrap items-baseline gap-2">
-                    <h3 id={`health-${group.crop}`} className="text-lg font-bold text-ink">
+                    <h3 id={`health-${index}`} className="text-lg font-bold text-ink">
                       {cropLabel(group.crop, locale)}
                     </h3>
                     <span className="text-xs font-semibold text-muted">

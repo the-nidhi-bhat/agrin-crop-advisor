@@ -11,7 +11,7 @@ export function SectionHeader({ eyebrow, title, description, className = '' }: S
       {eyebrow && (
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">{eyebrow}</p>
       )}
-      <h2 className="text-2xl font-bold tracking-tight text-ink md:text-3xl">{title}</h2>
+      <h1 tabIndex={-1} className="text-2xl font-bold tracking-tight text-ink md:text-3xl">{title}</h1>
       {description && <p className="max-w-xl text-base text-muted">{description}</p>}
     </div>
   );

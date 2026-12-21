@@ -1,4 +1,5 @@
 import { Camera, ImagePlus } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
 import { useRef } from 'react';
 import { useT } from '../../lib/strings';
 
@@ -12,7 +13,7 @@ interface UploadZoneProps {
 }
 
 function validateImage(file: File, t: ReturnType<typeof useT>): string | null {
-  if (!file.type.startsWith('image/')) {
+  if (!file.size || !file.type.startsWith('image/')) {
     return t('upload.notImage');
   }
   if (file.size > MAX_IMAGE_BYTES) {
@@ -23,6 +24,8 @@ function validateImage(file: File, t: ReturnType<typeof useT>): string | null {
 
 export function UploadZone({ preview, onChange, onError, label }: UploadZoneProps) {
   const t = useT();
+  const hi = useLanguage().language.id === 'hi';
+  const camera = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = (file: File | undefined) => {
@@ -37,7 +40,7 @@ export function UploadZone({ preview, onChange, onError, label }: UploadZoneProp
   };
 
   return (
-    <div>
+    <div className="capture">
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
@@ -76,6 +79,15 @@ export function UploadZone({ preview, onChange, onError, label }: UploadZoneProp
         )}
       </button>
 
+      <button type="button" className="camera-action" onClick={() => camera.current?.click()}>
+        <Camera aria-hidden size={18} />{hi ? 'कैमरा खोलें' : 'Open camera'}
+      </button>
+      <input ref={camera} type="file" accept="image/*" capture="environment" hidden
+        aria-label={hi ? 'कैमरा' : 'Camera'}
+        onChange={event => {
+          handleFile(event.target.files?.[0]);
+          event.currentTarget.value = '';
+        }} />
       <input
         ref={inputRef}
         type="file"

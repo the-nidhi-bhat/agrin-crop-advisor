@@ -1,3 +1,4 @@
+import '../../workspace.css';
 import { ScanLine, Settings, Sprout, type LucideIcon } from 'lucide-react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { Brand } from './Brand';

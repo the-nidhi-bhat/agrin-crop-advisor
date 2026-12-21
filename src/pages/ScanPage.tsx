@@ -59,12 +59,12 @@ export function ScanPage() {
       const code = body.error?.code;
       const message = body.error?.message;
       if (code === 'resource-exhausted') {
-        return message || t('scan.errQuota');
+        return (!hi && message) || t('scan.errQuota');
       }
       if (code === 'unavailable') {
         return t('scan.errUnavailable');
       }
-      if (message) return message;
+      if (!hi && message) return message;
       return t('scan.errGeneric');
     }
     if (err instanceof FunctionsFetchError) {
@@ -75,10 +75,15 @@ export function ScanPage() {
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const { search } = useLocation();
-  const [crop, setCrop] = useState(() => {
+  const [preset, setPreset] = useState(() => {
     const requested = new URLSearchParams(search).get('crop');
     return CROPS.find(option => option.id === requested)?.name ?? CROPS[0].name;
   });
+  const [custom, setCustom] = useState(new URLSearchParams(search).get('crop') === 'custom');
+  const [name, setName] = useState('');
+  const hi = language.id === 'hi';
+  const crop = custom ? name.trim() : preset;
+  const validCrop = !custom || (/^[A-Za-z0-9, -]{1,50}$/.test(crop) && /[A-Za-z]/.test(crop));
   const [location, setLocation] = useState('');
   const [phone, setPhone] = useState('');
   const [phase, setPhase] = useState<Phase>('form');
@@ -98,8 +103,24 @@ export function ScanPage() {
     [],
   );
 
-  const handleFileChange = (selectedFile: File) => {
+  useEffect(() => {
+    if (phase === 'form' && runId.current > 0) {
+      document.querySelector<HTMLElement>('.scanner [role="alert"], .scanner h1')?.focus();
+    }
+    if (phase !== 'form') {
+      document.querySelector<HTMLElement>('.report h1, .analysis-progress h1')?.focus();
+    }
+  }, [phase]);
+
+  useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  useEffect(() => {
+    if (error && phase === 'form') document.querySelector<HTMLElement>('.scanner [role="alert"]')?.focus();
+  }, [error, phase]);
+
+  const handleFileChange = (selectedFile: File) => {
     setFile(selectedFile);
     setPreview(URL.createObjectURL(selectedFile));
     setError(null);
@@ -107,7 +128,6 @@ export function ScanPage() {
 
   const startOver = () => {
     if (slowTimer.current) window.clearTimeout(slowTimer.current);
-    if (preview) URL.revokeObjectURL(preview);
     submitting.current = false;
     runId.current++;
     setFile(null);
@@ -130,6 +150,10 @@ export function ScanPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submitting.current) return;
+    if (!validCrop) {
+      document.getElementById('crop-name')?.focus();
+      return;
+    }
     if (!file || !preview) {
       setError(t('scan.errNoPhoto'));
       return;
@@ -196,10 +220,12 @@ export function ScanPage() {
       if (slowTimer.current) window.clearTimeout(slowTimer.current);
       if (runId.current !== currentRun) return;
       console.error('Scan failed', err);
-      setError(await friendlyMessage(err));
+      const message = await friendlyMessage(err);
+      if (runId.current !== currentRun) return;
+      setError(message);
       setPhase('form');
     } finally {
-      submitting.current = false;
+      if (runId.current === currentRun) submitting.current = false;
     }
   };
 
@@ -240,7 +266,25 @@ export function ScanPage() {
                 <span className="text-xs font-extrabold text-primary">01</span>{' '}
                 {t('scan.stepCrop')}
               </h2>
-              <CropSelector value={crop} onChange={setCrop} />
+              <CropSelector value={custom ? '' : preset} onChange={value => {
+                setCustom(false);
+                setPreset(value);
+              }} />
+              <button type="button" className="custom-choice" aria-expanded={custom}
+                onClick={() => setCustom(!custom)}>
+                {custom ? (hi ? 'सूची से चुनें' : 'Use a preset') : (hi ? 'अन्य फ़सल का नाम लिखें' : 'Enter another crop')}
+              </button>
+              {custom && (
+                <Field htmlFor="crop-name" label={hi ? 'फ़सल का नाम (अंग्रेज़ी में)' : 'Crop name in English'}>
+                  <input id="crop-name" className={controlClass} value={name} maxLength={50}
+                    onChange={event => setName(event.target.value)} aria-describedby="crop-format"
+                    aria-invalid={Boolean(name) && !validCrop} />
+                  <p id="crop-format" className={name && !validCrop ? 'text-danger' : 'text-muted'}>
+                    {hi ? 'अंग्रेज़ी अक्षरों में लिखें, जैसे Mango। हर फ़सल की पहचान संभव नहीं है।' :
+                      'Use English letters, for example Mango. The model may not recognize every crop.'}
+                  </p>
+                </Field>
+              )}
             </section>
 
             <section aria-labelledby="step-photo">
@@ -248,6 +292,10 @@ export function ScanPage() {
                 <span className="text-xs font-extrabold text-primary">02</span>{' '}
                 {t('scan.stepPhoto')}
               </h2>
+              <p className="capture-note">
+                {validCrop && <strong>{cropLabel(crop, language.id)} · </strong>}
+                {hi ? 'पूरी पत्ती दिखाएँ। प्राकृतिक रोशनी में तस्वीर लें। अधिकतम 5 MB।' : 'Show the whole leaf in natural light. Up to 5 MB.'}
+              </p>
               <UploadZone preview={preview} onChange={handleFileChange} onError={setError} />
             </section>
 
@@ -292,6 +340,7 @@ export function ScanPage() {
 
           {error && (
             <div
+              tabIndex={-1}
               role="alert"
               className="rounded-control border border-danger/30 bg-danger-soft p-4 text-sm font-medium text-danger"
             >
@@ -308,7 +357,7 @@ export function ScanPage() {
                 {file?.name}
               </p>
             )}
-            <Button type="submit" size="lg" className="w-full" disabled={!file}>
+            <Button type="submit" size="lg" className="w-full" disabled={!file || !validCrop}>
               <ScanLine size={18} aria-hidden />
               {t('scan.scanButton')}
             </Button>
@@ -316,7 +365,7 @@ export function ScanPage() {
         </form>
 
         {/* Guidance sidebar */}
-        <aside className="photo-notes space-y-4">
+        <aside aria-label={t('scan.stepPhoto')} className="photo-notes space-y-4">
           <Card className="bg-primary-soft/50">
             <h3 className="flex items-center gap-2 font-bold text-ink">
               <SunMedium size={17} className="text-primary" aria-hidden />
