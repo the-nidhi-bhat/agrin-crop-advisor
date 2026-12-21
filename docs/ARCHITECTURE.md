@@ -14,12 +14,17 @@ The browser sends an image path and crop context to the Supabase backend. The Ge
 ## Main flow
 
 1. AuthProvider obtains or creates an authenticated session.
-2. The browser validates a selected image and uploads it below a signed-in user's folder.
+2. The browser uploads a selected image below a signed-in user's folder; the Storage policy enforces owner path, raster MIME, a 5 MiB cap, and a per-user upload quota.
 3. `diagnose` verifies the JWT and image, creates a pending row, calls Gemini vision, and updates the row.
 4. `advisory` loads the owner-scoped diagnosis and creates practical guidance.
-5. `translate` translates guidance only for an allowlisted language.
-6. `deliver` records an explicitly simulated SMS status.
-7. Crop Health reads only owner-scoped diagnosis rows and signed image URLs.
+5. `translate` returns English directly or translates to Hindi only.
+6. Crop Health reads only owner-scoped diagnosis rows and short-lived signed image URLs.
+
+`deliver` is retired and returns HTTP 409 (`failed-precondition`) because no SMS provider is configured. It does not call Gemini, persist simulated delivery, or return a phone number.
+
+The active Edge Functions bound JSON request bodies, validate object paths and model output, hide provider/database error details, and mark private JSON responses `no-store`. Prompts treat image text and stored model output as untrusted data.
+
+Database migrations enforce per-user quotas atomically for uploads, diagnoses, advisories, and translations. The rate-limit RPC accepts only fixed endpoint/quota pairs; it cannot be called with arbitrary endpoint names or larger quotas.
 
 ## Configuration
 

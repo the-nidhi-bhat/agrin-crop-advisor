@@ -1,5 +1,7 @@
 # AgriN Final Project Closure
 
+> Historical closure record. It describes an earlier release state and does not establish that the current deployment or the backend/frontend integration is release-ready. See [`BACKEND_SECURITY_VERIFICATION.md`](verification/BACKEND_SECURITY_VERIFICATION.md) for current evidence.
+
 ## Repository
 
 - Repository: `https://github.com/the-nidhi-bhat/agrin-crop-advisor`

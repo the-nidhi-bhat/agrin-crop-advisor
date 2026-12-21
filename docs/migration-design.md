@@ -1,6 +1,6 @@
 # AgriN — Supabase Migration Design
 
-Status: **Phase 4 implemented and verified (2026-09-19). Backend ported; frontend untouched.**
+Status: **Historical migration design (2026-09-19).** Its validation results and simulated SMS flow are snapshots of the earlier implementation, not current release evidence. The current backend contract is in [`API_CONTRACT.md`](API_CONTRACT.md); current verification is in [`verification/BACKEND_SECURITY_VERIFICATION.md`](verification/BACKEND_SECURITY_VERIFICATION.md).
 
 > **Implementation deltas from this approved design:**
 >

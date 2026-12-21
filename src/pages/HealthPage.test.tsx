@@ -76,6 +76,7 @@ describe('HealthPage — real history', () => {
     renderPage();
 
     expect(await screen.findByRole('heading', { name: 'Early blight' })).toBeInTheDocument();
+    await waitFor(() => expect(mockSignedUrl).toHaveBeenCalledWith('user-1/d2.png', 5 * 60));
     expect(screen.getAllByText('Possible issue').length).toBeGreaterThanOrEqual(1);
     expect(screen.getAllByText('Tomato').length).toBeGreaterThanOrEqual(2);
     expect(screen.getAllByText('Confidence: Medium').length).toBeGreaterThanOrEqual(1);

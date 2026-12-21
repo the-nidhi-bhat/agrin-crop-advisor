@@ -1,5 +1,7 @@
 # AgriN Godmode Final Report
 
+> Historical report for an earlier branch. Its implementation and verification claims are not current release evidence. See [`BACKEND_SECURITY_VERIFICATION.md`](verification/BACKEND_SECURITY_VERIFICATION.md) for the current status.
+
 ## Repository audit
 
 AgriN had a substantial existing implementation: 122 passing tests, working React/Vite routes, Supabase Auth/Storage/PostgreSQL/RLS, and four server-side AI workflows. The baseline build passed. The audit identified a local anonymous-auth configuration mismatch, opaque missing-environment behavior, missing phone validation, and bundle/lint quality opportunities.

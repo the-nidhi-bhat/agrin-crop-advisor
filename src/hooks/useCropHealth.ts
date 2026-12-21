@@ -50,7 +50,7 @@ export function useCropHealth() {
       .map((s) => ({ id: s.id, path: s.image_path }));
     Promise.all(
       paths.map(({ path }) =>
-        supabase.storage.from('uploads').createSignedUrl(path, 60 * 60),
+        supabase.storage.from('uploads').createSignedUrl(path, 5 * 60),
       ),
     ).then((results) => {
       if (cancelled) return;
