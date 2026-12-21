@@ -1,3 +1,5 @@
+import { cropLabel } from '../lib/cropLabel';
+import { useLanguage } from '../hooks/useLanguage';
 import {
   AlertCircle,
   ArrowLeftRight,
@@ -175,6 +177,7 @@ function CompareBlock({ earlier, latest, thumbs, t }: CompareProps) {
 export function HealthPage() {
   const { scans, thumbnails, error, reload } = useCropHealth();
   const t = useT();
+  const locale = useLanguage().language.id;
 
   const latest = scans?.[0];
   const latestState = latest?.disease ? healthState(latest.disease) : null;
@@ -191,7 +194,7 @@ export function HealthPage() {
   }
 
   return (
-    <div className="space-y-10">
+    <div className="journal space-y-10">
       <SectionHeader
         eyebrow={t('health.eyebrow')}
         title={t('health.title')}
@@ -263,7 +266,7 @@ export function HealthPage() {
                       </div>
                       <div className="mt-2 flex flex-wrap items-center gap-2">
                         <span className="rounded-full bg-sunken px-2.5 py-0.5 text-xs font-semibold text-muted">
-                          {latest.crop}
+                          {cropLabel(latest.crop, locale)}
                         </span>
                         {latest.confidence && (
                           <Badge tone={confidenceTone(latest.confidence)}>
@@ -334,7 +337,7 @@ export function HealthPage() {
                 <section key={group.crop} aria-labelledby={`health-${group.crop}`}>
                   <div className="mb-1 flex flex-wrap items-baseline gap-2">
                     <h3 id={`health-${group.crop}`} className="text-lg font-bold text-ink">
-                      {group.crop}
+                      {cropLabel(group.crop, locale)}
                     </h3>
                     <span className="text-xs font-semibold text-muted">
                       {group.scans.length}{' '}

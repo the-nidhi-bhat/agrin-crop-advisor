@@ -1,3 +1,4 @@
+import { LanguageSwitch } from '../components/layout/LanguageSwitch';
 import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Eye, EyeOff, LoaderCircle } from 'lucide-react';
@@ -36,6 +37,8 @@ function PasswordField({
       <div className="relative">
         <input
           id={id}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? id + '-error' : undefined}
           type={visible ? 'text' : 'password'}
           value={value}
           autoComplete={autoComplete}
@@ -46,7 +49,7 @@ function PasswordField({
           type="button"
           onClick={() => setVisible((v) => !v)}
           aria-label={visible ? hideLabel : showLabel}
-          className="absolute inset-y-0 right-2 flex w-10 items-center justify-center text-muted hover:text-ink"
+          className="absolute inset-y-0 right-2 flex w-11 items-center justify-center text-muted hover:text-ink"
         >
           {visible ? <EyeOff size={18} /> : <Eye size={18} />}
         </button>
@@ -97,6 +100,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
     }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
+      const first = ['email', 'password', 'confirm'].find(key => errors[key]);
+      document.getElementById('auth-' + first)?.focus();
       return;
     }
 
@@ -151,12 +156,12 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
           : t('auth.welcomeTitle');
 
   return (
-    <div className="grid min-h-dvh lg:grid-cols-[1fr_1.05fr]">
+    <div className="account grid min-h-dvh lg:grid-cols-[1fr_1.05fr]">
       <div className="hidden items-center justify-center bg-primary p-10 lg:flex">
         <div className="max-w-md text-on-primary">
           <div className="flex items-center gap-3">
             <img src="/favicon.svg" alt="" aria-hidden className="h-9 w-9 rounded-[9px] bg-on-primary/95 p-1" />
-            <span className="text-2xl font-extrabold tracking-tight">AgriN</span>
+            <span className="text-2xl font-extrabold tracking-tight">AgriX</span>
             <span className="rounded-full bg-on-primary/15 px-2.5 py-0.5 text-xs font-bold text-on-primary/90">
             {t('common.beta')}
             </span>
@@ -179,10 +184,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
       <div className="flex items-center justify-center p-6">
         <div className="w-full max-w-md">
           <div className="mb-8 flex items-center justify-between">
-            <Brand />
-            <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent-deep">
-            {t('common.beta')}
-            </span>
+            <a href="/"><Brand /></a>
+            <LanguageSwitch />
           </div>
 
           <h1 className="text-2xl font-bold text-ink">{title}</h1>
@@ -223,6 +226,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                 <Field label={t('auth.email')} htmlFor="auth-email" error={fieldErrors.email}>
                   <input
                     id="auth-email"
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={fieldErrors.email ? 'auth-email-error' : undefined}
                     type="email"
                     value={email}
                     autoComplete="email"

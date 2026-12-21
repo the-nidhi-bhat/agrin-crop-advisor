@@ -1,3 +1,4 @@
+import { LanguageSwitch } from '../layout/LanguageSwitch';
 import { ScanLine } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Brand } from '../layout/Brand';
@@ -11,9 +12,7 @@ export function SignedOutGate() {
         <div className="mb-8 text-center">
           <span className="inline-flex items-center gap-3">
             <Brand />
-            <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent-deep">
-              {t('common.beta')}
-            </span>
+            <LanguageSwitch />
           </span>
         </div>
         <div className="rounded-card border border-line bg-surface p-8 text-center shadow-sm">

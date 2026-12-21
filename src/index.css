@@ -65,8 +65,8 @@
 
 @theme inline {
   /* Typography */
-  --font-sans: "Manrope", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --font-kn: "Noto Sans Kannada", "Manrope", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", "Noto Sans Devanagari", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-hi: "Noto Sans Devanagari", "Manrope", ui-sans-serif, system-ui, sans-serif;
 
   /* Color tokens map to runtime vars so .dark swaps in-place */
   --color-canvas: var(--agrin-canvas);
@@ -186,4 +186,129 @@
 .agrin-revealed {
   opacity: 1;
   transform: none;
+}/* Field guide surfaces */
+:root:not(.dark) {
+  --agrin-canvas: #f5f7f1;
+  --agrin-ink: #102f26;
+  --agrin-primary: #116246;
+  --agrin-primary-deep: #094530;
+  --agrin-primary-soft: #def2e3;
+  --agrin-sunken: #eaf0e7;
+  --agrin-line: #d5dfd5;
+  --agrin-muted: #496257;
+  --agrin-accent-deep: #815309;
 }
+:focus-visible { outline: 3px solid var(--agrin-primary); outline-offset: 4px; }
+:where(button, a, input, select, textarea) { scroll-margin-block: 6rem 9rem; }
+:where(p,h1,h2,h3,li,label) { overflow-wrap:anywhere; }
+:lang(hi):is(h1,h2,h3,p,span,button,a,label) { line-height:1.55; letter-spacing:normal; }
+.account h1, .workspace h1 {
+  font-family: Georgia, "Nirmala UI", serif;
+  font-weight: 500;
+  text-wrap: balance;
+}
+.account > div:first-child {
+  background:linear-gradient(#062f24aa,#052d24f5),url('/landing/hero-3.jpg') center/cover;
+  --agrin-on-primary:#fff;
+  color:white;
+}
+.account h1, .workspace h1 { font-size:clamp(2rem,3.5vw,2.8rem); line-height:1.25; }
+.account > div:last-child > div, .workspace .rounded-card.bg-surface, .landing .rounded-card.bg-surface {
+  box-shadow:0 6px 24px #042e1b08;
+  border-radius:1.25rem;
+}
+.workspace .rail {
+  background:var(--agrin-surface);
+  border-inline:1px solid var(--agrin-line);
+  overflow-y:auto;
+}
+.workspace aside nav a { min-height:3rem; }
+.workspace main { min-width:0; }
+.workspace main :is(input:not([type=file]),textarea,select), .account input { font-size:1rem; }
+.workspace [role=radio] { min-height:3.5rem; transition:background-color .18s,border-color .18s; }
+.workspace [aria-checked=true][role=radio] .text-primary-soft { color:inherit; }
+.scan-panel section + section { border-top:1px solid var(--agrin-line); padding-top:1.5rem; }
+.scan-panel h2 { font-size:1.125rem; }
+.scan-panel button.border-dashed {
+  background:var(--agrin-primary-soft);
+  border-color:var(--agrin-primary);
+  padding:1rem;
+}
+.workspace [role=alert], .account [role=alert] { border-inline-start:3px solid var(--agrin-danger); padding-inline-start:.75rem; }
+.workspace .rounded-card:has(> h3) > h3 { font-size:1.125rem; }
+.workspace .rounded-card:has(#guidance-language) { border-top:4px solid var(--agrin-primary); }
+.workspace #guidance-language { min-height:44px; max-width:100%; }
+.workspace [aria-live] { overflow-wrap:anywhere; }
+@media (min-width:640px) {
+  .account > div:last-child > div { background:var(--agrin-surface); padding:2rem; border:1px solid var(--agrin-line); }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { animation:none!important; transition:none!important; scroll-behavior:auto!important; }
+}
+
+/* The field journal */
+.workspace { --radius-control: 1rem; }
+.workspace .rail {
+  background:#102f25; color:white; border:0;
+  --agrin-ink:#fffef3; --agrin-muted:#d1dfd3; --agrin-sunken:#284b3d;
+  --agrin-primary-soft:#daf28f; --agrin-primary:#123023;
+}
+.rail .mark { background:transparent; }
+.workspace .rail nav a { border-radius:2rem; padding-inline:1.15rem; min-height:3.25rem; }
+.workspace .rail nav a[aria-current] {background:#daf28f;color:#123023;}
+.workspace .rail > div:last-child { border-top:1px solid #527469; background:transparent; border-radius:0; }
+.workspace :is(.preferences,.journal,.scanner)>div:first-child {padding-block:1rem 1.5rem;border-bottom:1px solid var(--agrin-line);}
+.workspace :is(.preferences,.journal,.scanner)>div:first-child h2 {
+  font: 500 clamp(2rem,4vw,3.8rem)/1.15 Georgia, "Noto Sans Devanagari", serif;
+  margin-block:.65rem;
+}
+.workspace .preferences {max-width:50rem;margin:auto;}
+.workspace .preferences>.rounded-card {
+  background:transparent; border:none; border-bottom:1px solid var(--agrin-line);
+  border-radius:0; box-shadow:none; padding:0 0 1.5rem;
+}
+.preferences h3,.journal section h3 { font-size:1.3rem; }
+.preferences dd {overflow-wrap:anywhere; min-width:0;}
+.journal .border-dashed {background:var(--agrin-surface);border:1px solid var(--agrin-line);overflow:hidden;padding-top:0;}
+.journal .border-dashed:before {content:"";width:calc(100% + 3rem);height:clamp(8rem,18vw,14rem);background:url('/landing/hero-3.jpg') center 52% /cover;margin-bottom:1.75rem;}
+.journal section li {transition:background-color .18s;}
+.journal section li:hover {background:var(--agrin-sunken);}
+.crop-choice button[role=radio] {align-items:center;text-align:center;min-height:3rem;padding:.5rem .2rem;border-radius:1rem;}
+.crop-choice button span:first-of-type {padding:0;}
+.crop-choice button svg {position:static;color:inherit;}
+.scan-panel button.border-dashed {aspect-ratio:auto;min-height:13rem;}
+.scan-panel button:has(img) {height:20rem; background:var(--agrin-sunken);}
+.scan-panel h2>span:first-child {display:inline-grid;place-items:center;flex-shrink:0;width:2rem;height:2rem;border-radius:50%;background:var(--agrin-primary-soft);}
+.scan-panel h2 {flex-wrap:wrap;}
+.scanner .photo-notes>.rounded-card {border:0; border-radius:0; box-shadow:none; background:transparent; padding:1rem 0;border-bottom:1px solid var(--agrin-line);}
+.photo-notes:before {display:block;content:"";height:9rem;border-radius:1rem;background:url('/landing/hero-2.jpg') center/cover;}
+.assessment {display:flex;align-items:flex-start;gap:.85rem;padding:1.15rem;font-weight:700;border-radius:1rem;background:var(--agrin-primary-soft);color:var(--agrin-primary);}
+.assessment svg {flex:none;}
+.assessment[data-state=concern] {background:var(--agrin-accent-soft);color:var(--agrin-accent-deep);}
+.assessment[data-state=uncertain] {background:var(--agrin-danger-soft);color:var(--agrin-danger);}
+.analysis-progress .rounded-card {border-top:5px solid var(--agrin-primary);}
+.account>div:first-child {align-items:end;justify-content:start;padding:clamp(3rem,6vw,8rem);background:linear-gradient(0deg,#08291fed 15%,#08291fc9 55%,#08291f26),url('/landing/hero-1.jpg') center/cover;}
+.account>div:first-child h2 {font:400 clamp(2rem,3.6vw,4rem)/1.1 Georgia,"Noto Sans Devanagari",serif;}
+.account>div:first-child li>span:first-child {color:#ddf58c;background:transparent;padding-left:0;}
+.account>div:last-child>div {box-shadow:none;border:0;background:transparent;}
+.account>div:last-child {min-width:0;}
+.account input {min-width:0;}
+:where(.workspace,.account) :is(button,a) {transition:background-color .18s,transform .18s;}
+:where(.workspace,.account) :is(button,a):active {transform:scale(.985);}
+@media(max-width:639px){
+ .workspace main .rounded-card.bg-surface:not(.p-0) { padding:1rem; }
+ .workspace main .preferences>.rounded-card.bg-surface {padding-inline:0;}
+ .workspace main {padding-bottom:8rem;}
+ .workspace .crop-choice {grid-template-columns:repeat(2,minmax(0,1fr));}
+ .crop-choice button[role=radio] {flex-direction:row;gap:.3rem;}
+ .journal li {gap:.5rem;}
+ .account>div:last-child {padding:1.25rem;}
+ .workspace .rounded-card, .workspace form, .workspace form>* {min-width:0;overflow-wrap:anywhere;}
+ .workspace select {max-width:100%;}
+ .workspace .scan-panel h2 {font-size:1rem;}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+
+.workspace .rail a:focus-visible {outline-color:#ddf58c;}
+.workspace .rail > div:last-child {border-inline:none;border-bottom:none;}
+.workspace .crop-choice button[role=radio] {flex-direction:row;gap:.3rem;}

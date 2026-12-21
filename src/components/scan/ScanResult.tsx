@@ -1,3 +1,5 @@
+
+import { cropLabel } from '../../lib/cropLabel';
 import {
   ArrowLeft,
   Camera,
@@ -19,7 +21,7 @@ import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { controlClass } from '../ui/Field';
 import { useT } from '../../lib/strings';
-import { JourneyStepper } from './JourneyStepper';
+
 import { EvidenceSection } from './EvidenceSection';
 import { ActionPlan } from './ActionPlan';
 import {
@@ -62,14 +64,17 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
   const { isSupported, isSpeaking, voices, speak, stop } = useTTS();
   const { presentation } = usePresentation();
   const t = useT();
+  const locale = language.id;
+  const languageName = (id: string) =>
+    locale === 'hi' ? (id === 'hi' ? 'हिंदी' : 'अंग्रेज़ी') : getLanguageById(id).name;
 
   // Guidance is shown in the persisted language. Translations are cached per
-  // language during this visit; English and any stored Kannada are immediate,
+  // language during this visit. English is immediate,
   // everything else is fetched from the translate Edge Function on demand.
   const [langId, setLangId] = useState<string>(() => language.id);
   const [translations, setTranslations] = useState<Record<string, string>>(() => ({
     en: result.advisory,
-    ...(result.translatedAdvisory ? { kn: result.translatedAdvisory } : {}),
+
   }));
   const [isTranslating, setIsTranslating] = useState(false);
   const [translateError, setTranslateError] = useState<{
@@ -93,7 +98,7 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
   const shownLanguage = getLanguageById(shownLangId);
   const guidanceText = translations[shownLangId] ?? result.advisory;
   const voiceAvailable = isSupported && pickVoice(voices, shownLanguage) !== null;
-  // A device usually has no voice for the language on screen. Reading Kannada
+  // A device usually has no voice for the language on screen. Reading Hindi
   // text with an English voice is unintelligible, so fall back to the English
   // advisory in an installed voice and label the button with the language that
   // is actually spoken. With no voices at all this stays disabled and says so.
@@ -115,14 +120,18 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
   const chooseGuidanceLanguage = async (id: string) => {
     const previous = langId;
     setLangId(id);
-    setLanguage(id);
+    stop();
     setTranslateError(null);
-    if (translations[id]) return;
+    if (translations[id]) {
+      setLanguage(id);
+      return;
+    }
     const request = ++requestRef.current;
     setIsTranslating(true);
     try {
       const translation: TranslateResult = await translateAdvisory(result.id, id);
       if (requestRef.current !== request) return;
+      setLanguage(id);
       setTranslations((prev) => ({ ...prev, [id]: translation.translatedText }));
     } catch (err) {
       if (requestRef.current !== request) return;
@@ -147,7 +156,7 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
       : null;
 
   const guidanceCard = (
-    <Card className="border-primary/20 bg-primary-soft/40">
+    <Card className="border-line bg-surface">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h3 className="font-bold text-ink">{t('result.languageGuidance')}</h3>
@@ -175,21 +184,14 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
       {guidanceText && (
         <>
           <p className="mt-3 text-xs font-semibold text-muted">
-            {t('result.guidanceLabel', { language: shownLanguage.name })}
+            {t('result.guidanceLabel', { language: languageName(shownLanguage.id) })}
           </p>
-          <p
-            lang={shownLangId}
-            className={`mt-2 text-[15px] leading-relaxed text-ink/80 ${
-              shownLangId === 'kn' ? 'font-kn' : ''
-            }`}
-          >
-            {guidanceText}
-          </p>
+
         </>
       )}
       {isTranslating && (
         <p className="mt-2 text-xs font-medium text-muted">
-          {t('result.loadingGuidance', { language: currentLanguage.name })}
+          {t('result.loadingGuidance', { language: languageName(currentLanguage.id) })}
         </p>
       )}
       {translateError && (
@@ -199,8 +201,8 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
         >
           <span>
             {t('result.couldNotLoad', {
-              language: getLanguageById(translateError.language).name,
-              message: translateError.message,
+              language: languageName(translateError.language),
+              message: locale === 'hi' ? t('result.couldNotLoadFallback') : translateError.message.replaceAll('AgriN', 'AgriX'),
             })}
           </span>
           <button
@@ -221,8 +223,8 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
           disabled={!canPlay}
           aria-label={
             isSpeaking
-              ? t('result.stopAria', { language: spokenLanguage.name })
-              : t('result.playAria', { language: spokenLanguage.name })
+              ? t('result.stopAria', { language: languageName(spokenLanguage.id) })
+              : t('result.playAria', { language: languageName(spokenLanguage.id) })
           }
         >
           {isSpeaking ? <VolumeX size={17} aria-hidden /> : <Volume2 size={17} aria-hidden />}
@@ -230,7 +232,7 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
         </Button>
         {!voiceAvailable && isSupported && (
           <p className="mt-2 text-xs text-muted">
-            {t('result.voiceMissing', { language: shownLanguage.name })}
+            {t('result.voiceMissing', { language: languageName(shownLanguage.id) })}
           </p>
         )}
         {!isSupported && (
@@ -249,11 +251,11 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
           className="flex items-start gap-3 rounded-control border border-accent/40 bg-accent-soft p-4 text-sm"
         >
           {result.smsStatus.simulated ? (
-            <MessageSquareText size={18} className="mt-0.5 shrink-0 text-[#7a5a12]" aria-hidden />
+            <MessageSquareText size={18} className="mt-0.5 shrink-0 text-accent-deep" aria-hidden />
           ) : (
-            <PhoneCall size={18} className="mt-0.5 shrink-0 text-[#7a5a12]" aria-hidden />
+            <PhoneCall size={18} className="mt-0.5 shrink-0 text-accent-deep" aria-hidden />
           )}
-          <p className="leading-relaxed text-[#6b4f10]">
+          <p className="leading-relaxed text-accent-deep">
             {result.smsStatus.simulated
               ? t('result.smsSimulated', {
                   to: smsTo || t('result.yourPhoneNumber'),
@@ -287,20 +289,35 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
     </>
   );
 
+
+  const uncertain = !state || state === 'unrecognized' || result.confidence?.toLowerCase() === 'low';
+  const hi = locale === 'hi';
+  const summary = (
+    <div className="assessment" data-state={uncertain ? 'uncertain' : state} role="note">
+      <Info aria-hidden size={22} />
+      <p>{uncertain
+        ? (hi ? 'नतीजा स्पष्ट नहीं है। अच्छी रोशनी में फिर से तस्वीर लें और उपचार से पहले कृषि अधिकारी से पूछें।'
+          : 'This reading is uncertain. Retake the photo in good light and check with a local agricultural officer before treatment.')
+        : state === 'healthy'
+          ? (hi ? 'तस्वीर में पत्ती स्वस्थ लग रही है। बदलाव पर नज़र रखें।' : 'The leaf appears healthy in this photo. Keep watching for changes.')
+          : (hi ? 'संभावित समस्या। उपचार से पहले इसकी पुष्टि कराएँ।' : 'Possible problem. Confirm the cause before starting treatment.')}</p>
+    </div>
+  );
+
   if (presentation === 'simple') {
     return (
       <div className="mx-auto w-full max-w-2xl space-y-6">
         <div className="space-y-2">
           <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
-            {t('result.eyebrow', { crop })}
+            {t('result.eyebrow', { crop: cropLabel(crop, locale) })}
           </p>
           <h1 className="text-3xl font-extrabold tracking-tight text-ink">{t('result.title')}</h1>
           <p className="text-sm text-muted">{t('result.caveat')}</p>
         </div>
-        <JourneyStepper completed={4} className="pt-1" />
+        {summary}
 
         {/* What AgriN found */}
-        <Card className="border-primary/20 bg-primary-soft/40">
+        <Card className="border-line bg-surface">
           <p className="text-xs font-bold uppercase tracking-wide text-primary">
             {t('result.simpleFound')}
           </p>
@@ -308,21 +325,21 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
             {imageUrl && (
               <img
                 src={imageUrl}
-                alt={t('result.photoAlt', { crop })}
+                alt={t('result.photoAlt', { crop: cropLabel(crop, locale) })}
                 className="themed-photo h-24 w-24 shrink-0 rounded-card border border-line object-cover"
               />
             )}
             <div className="min-w-0 flex-1 space-y-2">
-              {stateMeta && state !== null && (
+              {(!uncertain || state === 'unrecognized') && stateMeta && state !== null && (
                 <p className={`flex items-center gap-2 text-sm font-semibold ${stateMeta.text}`}>
                   <span className={`h-2 w-2 shrink-0 rounded-full ${stateMeta.dot}`} aria-hidden />
                   {t(HEALTH_STATE_LABEL[state])}
                 </p>
               )}
-              <h2 className="text-2xl font-bold tracking-tight text-ink">{result.disease}</h2>
+              <h2 className="text-2xl font-bold tracking-tight text-ink">{uncertain && state === 'healthy' ? (hi ? 'फिर से जाँचें' : 'Check again') : result.disease}</h2>
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full bg-sunken px-2.5 py-0.5 text-xs font-semibold text-muted">
-                  {crop}
+                  {cropLabel(crop, locale)}
                 </span>
                 {result.confidence && (
                   <Badge tone={confidenceTone(result.confidence)}>
@@ -339,7 +356,7 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
         <EvidenceSection simple symptoms={result.symptoms} crop={crop} />
 
         {/* What to do now */}
-        {result.advisory && <ActionPlan advisory={result.advisory} />}
+        {result.advisory && <ActionPlan advisory={guidanceText} lang={shownLangId} />}
 
         {/* Keep watching */}
         <Card>
@@ -369,7 +386,7 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
       {/* Result header */}
       <div className="space-y-2">
         <p className="text-xs font-bold uppercase tracking-[0.12em] text-primary">
-          {t('result.eyebrow', { crop })}
+          {t('result.eyebrow', { crop: cropLabel(crop, locale) })}
         </p>
         <h1 className="text-3xl font-extrabold tracking-tight text-ink">
           {t('result.title')}
@@ -378,30 +395,30 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
       </div>
 
       {/* Scan → Understand → Act → Monitor */}
-      <JourneyStepper completed={4} className="pt-1" />
+      {summary}
 
       {/* 01 — Diagnosis */}
-      <Card className="border-primary/20 bg-primary-soft/40">
+      <Card className="border-line bg-surface">
         <SectionTitle n="01">{t('result.diagnosis')}</SectionTitle>
         <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-start">
           {imageUrl && (
             <img
               src={imageUrl}
-              alt={t('result.photoAlt', { crop })}
+              alt={t('result.photoAlt', { crop: cropLabel(crop, locale) })}
               className="themed-photo h-24 w-24 shrink-0 rounded-card border border-line object-cover"
             />
           )}
           <div className="min-w-0 flex-1 space-y-2.5">
-            {stateMeta && state !== null && (
+            {(!uncertain || state === 'unrecognized') && stateMeta && state !== null && (
               <p className={`flex items-center gap-2 text-sm font-semibold ${stateMeta.text}`}>
                 <span className={`h-2 w-2 shrink-0 rounded-full ${stateMeta.dot}`} aria-hidden />
                 {t(HEALTH_STATE_LABEL[state])}
               </p>
             )}
-            <h3 className="text-2xl font-bold tracking-tight text-ink">{result.disease}</h3>
+            <h3 className="text-2xl font-bold tracking-tight text-ink">{uncertain && state === 'healthy' ? (hi ? 'फिर से जाँचें' : 'Check again') : result.disease}</h3>
             <div className="flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-sunken px-2.5 py-0.5 text-xs font-semibold text-muted">
-                {crop}
+                {cropLabel(crop, locale)}
               </span>
               {result.confidence && (
                 <Badge tone={confidenceTone(result.confidence)}>
@@ -421,8 +438,8 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
       {result.advisory && (
         <Card className="border-primary/20">
           <SectionTitle n="03">{t('result.whatToDo')}</SectionTitle>
-          <p className="mt-3 border-l-2 border-primary/30 pl-4 text-[15px] leading-relaxed text-ink/85">
-            {result.advisory}
+          <p lang={shownLangId} className="mt-3 border-l-2 border-primary/30 pl-4 text-[15px] leading-relaxed text-ink/85">
+            {guidanceText}
           </p>
         </Card>
       )}
@@ -446,7 +463,7 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
         </div>
       </Card>
 
-      {/* Guidance language — all nine languages, persisted, translated on demand */}
+      {/* Guidance language — English and Hindi, persisted, translated on demand */}
       {guidanceAvailable && guidanceCard}
 
       {tail}

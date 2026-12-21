@@ -123,7 +123,7 @@ describe('AuthProvider — anonymous session lifecycle', () => {
     renderApp();
 
     expect(
-      await screen.findByRole('heading', { name: "Couldn't reach AgriN" }),
+      await screen.findByRole('heading', { name: "Couldn't reach AgriX" }),
     ).toBeInTheDocument();
     expect(screen.queryByText('App content')).not.toBeInTheDocument();
   });
@@ -172,7 +172,7 @@ describe('AuthProvider — honest auth failure', () => {
     renderApp();
 
     expect(
-      await screen.findByRole('heading', { name: "Couldn't reach AgriN" }),
+      await screen.findByRole('heading', { name: "Couldn't reach AgriX" }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByText('App content')).not.toBeInTheDocument();
@@ -187,7 +187,7 @@ describe('AuthProvider — honest auth failure', () => {
 
     renderApp();
 
-    await screen.findByRole('heading', { name: "Couldn't reach AgriN" });
+    await screen.findByRole('heading', { name: "Couldn't reach AgriX" });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('App content')).toBeInTheDocument();

@@ -52,7 +52,7 @@ describe('AuthPage — sign in', () => {
 
   it('shows a humanized invalid-credentials error', async () => {
     mockAuth.signIn.mockResolvedValue({
-      error: "Those details don't match an AgriN account. Check your email and password and try again.",
+      error: "Those details don't match an AgriX account. Check your email and password and try again.",
     });
     renderAuth('signin');
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'farmer@example.com' } });
@@ -61,7 +61,7 @@ describe('AuthPage — sign in', () => {
 
     expect(
       await screen.findByRole('alert'),
-    ).toHaveTextContent("Those details don't match an AgriN account.");
+    ).toHaveTextContent("Those details don't match an AgriX account.");
   });
 
   it('toggles password visibility', () => {

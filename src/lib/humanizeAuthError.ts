@@ -2,7 +2,7 @@ type AuthErrorLike = { code?: string; message: string } | Error | null | undefin
 
 const codesToHuman: Record<string, string> = {
   invalid_credentials:
-    "Those details don't match an AgriN account. Check your email and password and try again.",
+    "Those details don't match an AgriX account. Check your email and password and try again.",
   user_already_exists: 'An account with that email already exists. Sign in instead.',
   user_not_found: "We couldn't find an account with that email.",
   weak_password: 'That password is too weak. Use at least 8 characters.',
@@ -16,7 +16,7 @@ const codesToHuman: Record<string, string> = {
 function messageFrame(message: string): string {
   const m = message.toLowerCase();
   if (m.includes('fetch failed') || m.includes('failed to fetch') || m.includes('load failed')) {
-    return "Couldn't reach AgriN's sign-in service. Check your connection and try again.";
+    return "Couldn't reach AgriX's sign-in service. Check your connection and try again.";
   }
   if (m.includes('invalid login credentials') || m.includes('invalid credentials')) {
     return codesToHuman.invalid_credentials;

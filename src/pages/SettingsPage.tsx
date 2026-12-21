@@ -38,7 +38,7 @@ export function SettingsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="preferences space-y-6">
       <SectionHeader
         eyebrow={t('settings.eyebrow')}
         title={t('settings.title')}

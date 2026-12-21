@@ -41,6 +41,11 @@ export function UploadZone({ preview, onChange, onError, label }: UploadZoneProp
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
+        onDragOver={event => event.preventDefault()}
+        onDrop={event => {
+          event.preventDefault();
+          handleFile(event.dataTransfer.files[0]);
+        }}
         aria-label={preview ? t('upload.changePhoto') : t('upload.choosePhoto')}
         className={`relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-card border-2 border-dashed bg-sunken/60 text-muted transition-colors duration-150 ${
           preview ? 'aspect-[4/3] border-line' : 'aspect-[4/3] hover:bg-sunken'
@@ -51,7 +56,7 @@ export function UploadZone({ preview, onChange, onError, label }: UploadZoneProp
             <img
               src={preview}
               alt={t('upload.previewAlt')}
-              className="themed-photo absolute inset-0 h-full w-full object-cover"
+              className="themed-photo absolute inset-0 h-full w-full object-contain"
             />
             <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-surface/95 px-3 py-1.5 text-xs font-semibold text-ink shadow-raise">
               <ImagePlus size={14} aria-hidden />
@@ -75,7 +80,7 @@ export function UploadZone({ preview, onChange, onError, label }: UploadZoneProp
         ref={inputRef}
         type="file"
         accept="image/*"
-        className="sr-only"
+        hidden aria-label={t('upload.choosePhoto')}
         onChange={(e) => {
           handleFile(e.target.files?.[0]);
           e.currentTarget.value = '';

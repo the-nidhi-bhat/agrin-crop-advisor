@@ -178,7 +178,7 @@ describe('ScanPage — happy path', () => {
     await seedHappyFlow();
 
     choosePhoto(container);
-    const readyBar = container.querySelector('.sticky p');
+    const readyBar = container.querySelector('.scan-submit p');
     expect(readyBar?.textContent).toContain('Ready to scan');
     expect(readyBar?.textContent).toContain('Tomato');
     expect(readyBar?.textContent).toContain('leaf.png');

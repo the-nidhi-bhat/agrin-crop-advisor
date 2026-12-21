@@ -1,3 +1,6 @@
+import { useLocation } from 'react-router-dom';
+import { cropLabel } from '../lib/cropLabel';
+import { useLanguage } from '../hooks/useLanguage';
 import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
 import { ImageIcon, RefreshCw, ScanLine, ShieldCheck, SunMedium } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -47,6 +50,7 @@ async function invoke<T>(path: string, body: Record<string, unknown>): Promise<T
 export function ScanPage() {
   const { user } = useAuth();
   const t = useT();
+  const { language } = useLanguage();
 
   async function friendlyMessage(err: unknown): Promise<string> {
     if (err instanceof FunctionsHttpError || err instanceof FunctionsRelayError) {
@@ -70,7 +74,11 @@ export function ScanPage() {
   }
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [crop, setCrop] = useState(CROPS[0].name);
+  const { search } = useLocation();
+  const [crop, setCrop] = useState(() => {
+    const requested = new URLSearchParams(search).get('crop');
+    return CROPS.find(option => option.id === requested)?.name ?? CROPS[0].name;
+  });
   const [location, setLocation] = useState('');
   const [phone, setPhone] = useState('');
   const [phase, setPhase] = useState<Phase>('form');
@@ -215,18 +223,18 @@ export function ScanPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="scanner space-y-8">
       <SectionHeader
         eyebrow={t('scan.eyebrow')}
         title={t('scan.title')}
         description={t('scan.description')}
       />
 
-      <JourneyStepper current={1} compact />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-        <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-          <Card className="space-y-6">
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_260px]">
+        <form onSubmit={handleSubmit} className="min-w-0 space-y-6" noValidate>
+          <Card className="scan-panel space-y-6">
             <section aria-labelledby="step-crop">
               <h2 id="step-crop" className="mb-3 flex items-baseline gap-2 font-bold text-ink">
                 <span className="text-xs font-extrabold text-primary">01</span>{' '}
@@ -291,11 +299,11 @@ export function ScanPage() {
             </div>
           )}
 
-          <div className="sticky bottom-24 z-30 -mx-4 border-t border-line bg-surface/95 px-4 pb-4 pt-3 backdrop-blur lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0">
+          <div className="scan-submit">
             {preview && (
               <p className="mb-2 truncate text-xs font-semibold text-muted">
                 {t('scan.ready')}{' '}
-                <span className="rounded-full bg-primary-soft px-2 py-0.5 text-primary">{crop}</span>
+                <span className="rounded-full bg-primary-soft px-2 py-0.5 text-primary">{cropLabel(crop, language.id)}</span>
                 <span aria-hidden> · </span>
                 {file?.name}
               </p>
@@ -308,7 +316,7 @@ export function ScanPage() {
         </form>
 
         {/* Guidance sidebar */}
-        <aside className="space-y-4">
+        <aside className="photo-notes space-y-4">
           <Card className="bg-primary-soft/50">
             <h3 className="flex items-center gap-2 font-bold text-ink">
               <SunMedium size={17} className="text-primary" aria-hidden />

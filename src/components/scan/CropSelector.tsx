@@ -1,3 +1,5 @@
+import { cropLabel } from '../../lib/cropLabel';
+import { useLanguage } from '../../hooks/useLanguage';
 import { Check } from 'lucide-react';
 import { useRef, type KeyboardEvent } from 'react';
 import { CROPS } from '../../lib/crops';
@@ -10,6 +12,7 @@ interface CropSelectorProps {
 
 export function CropSelector({ value, onChange }: CropSelectorProps) {
   const t = useT();
+  const locale = useLanguage().language.id;
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
 
   const moveFocus = (from: number, diff: number) => {
@@ -41,10 +44,11 @@ export function CropSelector({ value, onChange }: CropSelectorProps) {
   };
 
   return (
+    <>
     <div
       role="radiogroup"
       aria-label={t('scan.cropGroup')}
-      className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+      className="crop-choice grid grid-cols-2 gap-2 sm:grid-cols-5"
     >
       {CROPS.map((crop, index) => {
         const selected = value === crop.name;
@@ -73,11 +77,9 @@ export function CropSelector({ value, onChange }: CropSelectorProps) {
                 className="absolute right-2.5 top-2.5 text-accent"
               />
             )}
-            <span className="text-sm font-bold">{crop.name}</span>
+            <span className="pr-3 text-sm font-bold">{cropLabel(crop.name, locale)}</span>
             <span
-              className={`text-xs leading-snug ${
-                selected ? 'text-primary-soft' : 'text-muted'
-              }`}
+              className="sr-only"
             >
               {t(`cropTip.${crop.id}` as StringKey)}
             </span>
@@ -85,5 +87,9 @@ export function CropSelector({ value, onChange }: CropSelectorProps) {
         );
       })}
     </div>
+      <p className="mt-3 text-sm text-muted" aria-live="polite">
+        {CROPS.filter(item => item.name === value).map(item => t(`cropTip.${item.id}` as StringKey))}
+      </p>
+    </>
   );
 }

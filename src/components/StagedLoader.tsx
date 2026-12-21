@@ -1,3 +1,5 @@
+import { cropLabel } from '../lib/cropLabel';
+import { useLanguage } from '../hooks/useLanguage';
 import { Clock3, ScanLine } from 'lucide-react';
 import { Button } from './ui/Button';
 import { Card } from './ui/Card';
@@ -20,15 +22,16 @@ const steps: StringKey[] = [
 
 export function StagedLoader({ crop, preview, currentStep, isSlow, onTryAgain }: StagedLoaderProps) {
   const t = useT();
+  const { language } = useLanguage();
   return (
-    <div className="mx-auto w-full max-w-2xl">
+    <div className="analysis-progress mx-auto w-full max-w-2xl">
       <Card className="space-y-6">
         <div className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary-soft text-primary">
             <ScanLine size={22} aria-hidden />
           </span>
           <div className="min-w-0">
-            <h2 className="text-xl font-bold text-ink">{t('loader.analyzing', { crop })}</h2>
+            <h2 className="text-xl font-bold text-ink">{t('loader.analyzing', { crop: cropLabel(crop, language.id) })}</h2>
             <p className="mt-1 text-sm text-muted">{t('loader.copy')}</p>
           </div>
         </div>

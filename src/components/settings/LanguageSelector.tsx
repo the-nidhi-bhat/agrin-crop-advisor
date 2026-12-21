@@ -39,7 +39,7 @@ export function LanguageSelector({ value, onChange }: LanguageSelectorProps) {
   };
 
   return (
-    <div role="radiogroup" aria-label="Language" className="grid grid-cols-2 gap-2">
+    <div role="radiogroup" aria-label={value === 'hi' ? 'भाषा' : 'Language'} className="grid grid-cols-2 gap-2">
       {LANGUAGES.map((language: Language, index) => {
         const selected = value === language.id;
         return (
@@ -64,11 +64,11 @@ export function LanguageSelector({ value, onChange }: LanguageSelectorProps) {
               <Check size={16} aria-hidden className="absolute right-2.5 top-2.5 text-accent" />
             )}
             <span
-              className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-control text-xs ${
+              className={`hidden h-10 w-10 sm:flex shrink-0 items-center justify-center rounded-control text-xs ${
                 selected ? 'bg-on-primary/15 text-on-primary' : 'bg-sunken-deep text-ink'
               }`}
             >
-              {language.nativeName.slice(0, 2)}
+              {language.id.toUpperCase()}
             </span>
             <span className="min-w-0">
               <span className="block truncate text-sm font-bold">{language.nativeName}</span>

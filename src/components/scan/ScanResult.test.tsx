@@ -107,6 +107,13 @@ describe('ScanResult — diagnosis and health state', () => {
     expect(screen.getByText('Looks healthy')).toBeInTheDocument();
   });
 
+  it('does not present a low-confidence healthy reading as reassurance', () => {
+    renderResult({ result: makeResult({ disease: 'Healthy', confidence: 'Low' }) });
+    expect(screen.getByText(/This reading is uncertain/)).toBeInTheDocument();
+    expect(screen.queryByText('Looks healthy')).toBeNull();
+    expect(screen.getByText('Check again')).toBeInTheDocument();
+  });
+
   it('marks an unrecognized result as unrecognized', () => {
     renderResult({ result: makeResult({ disease: 'Unrecognized' }) });
     expect(screen.getByText('Pattern not recognized')).toBeInTheDocument();
@@ -215,11 +222,11 @@ describe('ScanResult — guidance language and audio', () => {
     speechStub().getVoices.mockReturnValue(langs.map((lang) => ({ lang })));
   };
 
-  it('shows English guidance by default with all nine languages to choose from', () => {
+  it('shows English guidance by default with both languages to choose from', () => {
     renderResult();
     const select = languageSelect() as HTMLSelectElement;
     expect(select.value).toBe('en');
-    expect(screen.getAllByRole('option')).toHaveLength(9);
+    expect(screen.getAllByRole('option')).toHaveLength(2);
     expect(screen.getByRole('option', { name: 'हिन्दी · Hindi' })).toBeInTheDocument();
     expect(screen.getByText('English guidance')).toBeInTheDocument();
     expect(screen.getAllByText(makeResult().advisory).length).toBeGreaterThan(0);
@@ -227,21 +234,11 @@ describe('ScanResult — guidance language and audio', () => {
     expect(mockTranslate).not.toHaveBeenCalled();
   });
 
-  it('switches to the cached Kannada translation when chosen', () => {
-    renderResult();
-    fireEvent.change(languageSelect(), { target: { value: 'kn' } });
-    expect(screen.getByText('Kannada guidance')).toBeInTheDocument();
-    const kannada = screen.getAllByText(KANNADA_TEXT)[0];
-    expect(kannada).toHaveAttribute('lang', 'kn');
-    expect((languageSelect() as HTMLSelectElement).value).toBe('kn');
-    expect(mockTranslate).not.toHaveBeenCalled();
-  });
-
-  it('applies a stored Kannada preference as the default view', () => {
+  it('falls back to English for a retired language', () => {
     window.localStorage.setItem('agrin_language', 'kn');
     renderResult();
-    expect(screen.getAllByText(KANNADA_TEXT)[0]).toHaveAttribute('lang', 'kn');
-    expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('kn');
+    expect(languageSelect()).toHaveValue('en');
+    expect(screen.queryByText(KANNADA_TEXT)).toBeNull();
   });
 
   it('loads guidance in a stored language that has no cached translation', async () => {
@@ -262,12 +259,12 @@ describe('ScanResult — guidance language and audio', () => {
     expect(mockTranslate).toHaveBeenCalledWith('d1', 'hi');
     const hindi = await screen.findByText(HINDI_TEXT);
     expect(hindi).toHaveAttribute('lang', 'hi');
-    expect(screen.getByText('Hindi guidance')).toBeInTheDocument();
+    expect(screen.getByText('हिंदी मार्गदर्शन')).toBeInTheDocument();
   });
 
   it('keeps the last available guidance and explains when a translation fails', async () => {
     mockTranslate.mockRejectedValue(
-      new Error('AgriN could not load the guidance right now. Please try again in a moment.'),
+      new Error('AgriX could not load the guidance right now. Please try again in a moment.'),
     );
     renderResult();
     fireEvent.change(languageSelect(), { target: { value: 'hi' } });
@@ -283,10 +280,10 @@ describe('ScanResult — guidance language and audio', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('still offers all nine languages even without a stored Kannada translation', () => {
+  it('still offers both languages even without a stored Kannada translation', () => {
     renderResult({ result: makeResult({ translatedAdvisory: '' }) });
-    expect(screen.getAllByRole('option')).toHaveLength(9);
-    expect(screen.getByRole('option', { name: 'ಕನ್ನಡ · Kannada' })).toBeInTheDocument();
+    expect(screen.getAllByRole('option')).toHaveLength(2);
+    expect(screen.getByRole('option', { name: 'हिन्दी · Hindi' })).toBeInTheDocument();
     expect(screen.getByText('English guidance')).toBeInTheDocument();
   });
 
@@ -299,13 +296,15 @@ describe('ScanResult — guidance language and audio', () => {
     expect(screen.getByRole('button', { name: 'Stop English audio' })).toBeInTheDocument();
   });
 
-  it('speaks the Kannada text when Kannada is selected and a Kannada voice is available', () => {
-    setVoices(['kn-IN']);
+  it('speaks the Hindi text when Hindi is selected and a Hindi voice is available', async () => {
+    mockTranslate.mockResolvedValue({ language: 'hi', translatedText: HINDI_TEXT });
+    setVoices(['hi-IN']);
     renderResult();
-    fireEvent.change(languageSelect(), { target: { value: 'kn' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Play Kannada audio' }));
-    expect(speechStub().latest?.text).toBe(KANNADA_TEXT);
-    expect(screen.getByRole('button', { name: 'Stop Kannada audio' })).toBeInTheDocument();
+    fireEvent.change(languageSelect(), { target: { value: 'hi' } });
+    await screen.findByText(HINDI_TEXT);
+    fireEvent.click(screen.getByRole('button', { name: 'हिंदी ऑडियो चलाएँ' }));
+    expect(speechStub().latest?.text).toBe(HINDI_TEXT);
+    expect(screen.getByRole('button', { name: 'हिंदी ऑडियो रोकें' })).toBeInTheDocument();
   });
 
   it('refuses to speak (never silently substitutes a wrong-language voice)', () => {
@@ -330,20 +329,22 @@ describe('ScanResult — guidance language and audio', () => {
     expect(button).toBeEnabled();
   });
 
-  it('reads the English advisory when the device has no voice for the shown language', () => {
+  it('reads the English advisory when the device has no voice for the shown language', async () => {
+    mockTranslate.mockResolvedValue({ language: 'hi', translatedText: HINDI_TEXT });
     setVoices(['en-US']);
     renderResult();
-    fireEvent.change(languageSelect(), { target: { value: 'kn' } });
-    // The Kannada text is on screen, but the only installed voice is English.
-    expect(screen.getAllByText(KANNADA_TEXT)[0]).toBeInTheDocument();
-    const button = screen.getByRole('button', { name: 'Play English audio' });
+    fireEvent.change(languageSelect(), { target: { value: 'hi' } });
+    await screen.findByText(HINDI_TEXT);
+    // The Hindi text is on screen, but the only installed voice is English.
+    expect(screen.getAllByText(HINDI_TEXT)[0]).toBeInTheDocument();
+    const button = screen.getByRole('button', { name: 'अंग्रेज़ी ऑडियो चलाएँ' });
     expect(button).toBeEnabled();
     fireEvent.click(button);
-    // It speaks English text in English — never Kannada text in an English voice.
+    // It speaks English text in English — never Hindi text in an English voice.
     expect(speechStub().latest?.text).toBe(makeResult().advisory);
     expect(speechStub().latest?.voice?.lang).toBe('en-US');
     expect(
-      screen.getByText(/Kannada voice isn't installed on this device/),
+      screen.getByText(/हिंदी की आवाज़/),
     ).toBeInTheDocument();
   });
 });
@@ -428,7 +429,7 @@ describe('ScanResult — simple presentation mode', () => {
 
   it('renders the farmer-friendly structure with a monitoring link', () => {
     renderResult();
-    expect(screen.getByText('What AgriN found')).toBeInTheDocument();
+    expect(screen.getByText('What AgriX found')).toBeInTheDocument();
     expect(screen.getByText('What you may notice')).toBeInTheDocument();
     expect(screen.getByText('Do now')).toBeInTheDocument();
     expect(screen.getAllByText('Keep watching').length).toBeGreaterThanOrEqual(1);

@@ -25,11 +25,11 @@ function railClassName(isActive: boolean) {
 export function AppLayout() {
   const t = useT();
   return (
-    <div className="min-h-dvh bg-canvas text-ink">
-      <div className="mx-auto flex h-dvh w-full max-w-[1280px]">
+    <div className="workspace min-h-dvh bg-canvas text-ink">
+      <div className="mx-auto flex min-h-dvh w-full max-w-[1280px]">
         {/* Desktop rail */}
-        <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col px-4 py-6 lg:flex">
-          <NavLink to="/" end aria-label="AgriN home">
+        <aside className="rail sticky top-0 hidden h-dvh w-60 shrink-0 flex-col px-4 py-6 lg:flex">
+          <NavLink to="/" end aria-label={t('nav.home')}>
             <Brand />
           </NavLink>
           <p className="mt-1 pl-9 text-xs text-muted">{t('layout.tagline')}</p>
@@ -52,8 +52,8 @@ export function AppLayout() {
         {/* Main column */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Mobile header */}
-          <header className="sticky top-0 z-40 flex h-14 items-center justify-between border-b border-line bg-canvas/95 px-4 backdrop-blur lg:hidden">
-            <NavLink to="/" end aria-label="AgriN home">
+          <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between border-b border-line bg-canvas/95 px-4 backdrop-blur lg:hidden">
+            <NavLink to="/" end aria-label={t('nav.home')}>
               <Brand />
             </NavLink>
             <span className="rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-bold text-primary">
@@ -61,7 +61,7 @@ export function AppLayout() {
             </span>
           </header>
 
-          <main className="w-full flex-1 px-4 pb-32 pt-5 sm:px-6 lg:px-8 lg:pb-16 lg:pt-10">
+          <main className="min-w-0 w-full flex-1 px-4 pb-32 pt-5 sm:px-6 lg:px-8 lg:pb-16 lg:pt-10">
             <div className="mx-auto w-full max-w-[1120px]">
               <Outlet />
             </div>
@@ -92,7 +92,7 @@ export function AppLayout() {
                   </span>
                 )}
                 <span
-                  className={`text-[10px] font-semibold ${
+                  className={`text-xs font-semibold ${
                     isActive ? 'text-primary' : 'text-muted'
                   }`}
                 >
