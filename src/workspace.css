@@ -1,0 +1,130 @@
+.workspace {
+  --sheet-radius: 1.25rem;
+  --sheet-pad: clamp(1rem, 3vw, 2rem);
+  --rule: 1px solid var(--agrin-line);
+}
+.workspace .crop-choice button[role=radio] {
+  position:relative;
+  align-items:center;
+  flex-direction:column;
+  padding:.65rem .25rem;
+  gap:.2rem;
+  min-width:0;
+}
+.crop-choice .specimen {width:42px;height:42px}
+.crop-choice button svg:not(.specimen) {position:absolute;right:.45rem;top:.45rem;color:inherit}
+.crop-choice button span:first-of-type {padding:0}
+.custom-choice,.camera-action {
+  min-height:46px;
+  font-weight:700;
+  color:var(--agrin-primary);
+}
+.custom-choice {text-decoration:underline;text-underline-offset:4px}
+.capture-note {margin-bottom:1rem;font-size:.95rem;line-height:1.6;color:var(--agrin-muted)}
+.capture-note strong {color:var(--agrin-ink)}
+.capture .camera-action {
+  display:none;
+  width:100%;
+  margin-top:.75rem;
+  align-items:center;
+  justify-content:center;
+  gap:.65rem;
+  border:1px solid var(--agrin-primary);
+  border-radius:var(--radius-control);
+}
+.scan-panel button.border-dashed {aspect-ratio:auto;min-height:13rem}
+.scan-panel button:has(img) {height:clamp(16rem,46vw,26rem);background:var(--agrin-sunken)}
+@media(pointer:coarse),(max-width:800px) {
+  .capture .camera-action {display:flex}
+}
+@media(max-width:639px) {
+  .workspace .crop-choice button[role=radio] {
+    flex-direction:row;
+    gap:.35rem;
+    justify-content:flex-start;
+    padding:.4rem .15rem;
+    min-height:52px;
+  }
+  .crop-choice .specimen {width:30px;height:30px}
+  .crop-choice button span:first-of-type {font-size:.83rem;}
+  .crop-choice button svg:not(.specimen) {top:.25rem;right:.2rem;width:12px}
+}
+.report {
+  display:grid;
+  gap:1.35rem;
+  margin-inline:auto;
+  max-width:52rem;
+  overflow-wrap:anywhere;
+}
+.report>* {min-width:0}
+.report h1 {margin:.4rem 0}
+.eyeline,.finding-state {color:var(--agrin-primary);font-size:.88rem;font-weight:800}
+.report section,.report>.rounded-card {
+  padding:var(--sheet-pad);
+  background:var(--agrin-surface);
+  border:var(--rule);
+  border-radius:var(--sheet-radius);
+}
+.report h2 {font-size:1.22rem;line-height:1.4;font-weight:800}
+.report h2>span {font-size:.9rem}
+.finding {
+  display:grid;
+  grid-template-columns:minmax(0, 37%) minmax(0,1fr);
+  gap:1.25rem;
+  align-items:center;
+}
+.finding>img {
+  width:100%;
+  height:clamp(11rem,20vw,17rem);
+  object-fit:contain;
+  border-radius:.85rem;
+  background:var(--agrin-sunken);
+}
+.finding>div:first-child,.finding .assessment {grid-column:1/-1}
+.finding-state {margin-top:1rem;color:var(--agrin-muted)}
+.finding h3 {margin-block:.55rem;font:500 clamp(1.8rem,3vw,2.6rem)/1.25 var(--display)}
+.finding-tags {display:flex;align-items:center;flex-wrap:wrap;gap:.5rem}
+.finding-tags>span {font-weight:700;font-size:.88rem}
+.report .guidance {background:var(--agrin-primary-soft);border-color:transparent}
+.advice-body {padding-top:1rem}
+.advisory-copy {
+  margin-top:.5rem;
+  padding:1.25rem;
+  background:var(--agrin-surface);
+  border-inline-start:4px solid var(--agrin-primary);
+  border-radius:.25rem 1rem 1rem .25rem;
+  font-size:1.075rem;
+  line-height:1.8;
+  white-space:pre-wrap;
+}
+.report .text-xs {font-size:.875rem;line-height:1.6}
+.report .follow-up {display:flex;align-items:flex-start;gap:1rem}
+.follow-up>svg {flex:none;color:var(--agrin-primary)}
+.report .follow-up>div {min-width:0}
+@media(max-width:640px) {
+  .finding {grid-template-columns:minmax(0,1fr);gap:1rem}
+  .report {gap:1rem}
+  .advisory-copy {padding:1rem;font-size:1rem}
+}
+.analysis-progress li {min-height:48px}
+.analysis-progress li[aria-current] {box-shadow:inset 3px 0 var(--agrin-primary)}
+.workspace .preferences>.rounded-card:has([role="radiogroup"]) {
+  background:var(--agrin-primary-soft);
+  padding:var(--sheet-pad);
+  border:0;
+  border-radius:var(--sheet-radius);
+}
+.preferences [role=radio] {min-width:0}
+.preferences [aria-pressed=true] {box-shadow:0 0 0 2px var(--agrin-canvas),0 0 0 4px var(--agrin-primary)}
+.journal-index {display:flex;flex-wrap:wrap;gap:.5rem}
+.journal-index a {
+  display:inline-flex;align-items:center;gap:.5rem;
+  min-height:48px;padding:.4rem .85rem;
+  background:var(--agrin-surface);border:var(--rule);border-radius:2rem;
+  font-weight:700;
+}
+.journal-index svg {width:34px;height:34px}
+.journal section {scroll-margin-top:5rem}
+.account .account-return {display:inline-flex;gap:.5rem;align-items:center;min-height:46px;color:var(--agrin-primary);font-weight:700}
+.workspace :is(.preferences,.journal,.scanner)>div:first-child h1:lang(hi),
+.report h1:lang(hi),.finding h3:lang(hi) {line-height:1.45;letter-spacing:0}

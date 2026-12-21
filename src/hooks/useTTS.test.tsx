@@ -4,7 +4,7 @@ import { LANGUAGES } from '../lib/languages';
 import { pickVoice, useTTS } from './useTTS';
 
 const EN = LANGUAGES[0];
-const KN = LANGUAGES[1];
+const HI = LANGUAGES[1];
 
 type Stub = {
   latest: {
@@ -35,7 +35,7 @@ describe('pickVoice', () => {
   });
 
   it('normalizes case and underscores', () => {
-    expect(pickVoice([{ lang: 'KN_IN' }], KN)?.lang).toBe('KN_IN');
+    expect(pickVoice([{ lang: 'HI_IN' }], HI)?.lang).toBe('HI_IN');
   });
 
   it('returns null when no voice matches the language', () => {
@@ -43,7 +43,7 @@ describe('pickVoice', () => {
   });
 
   it('returns null for an empty voice list', () => {
-    expect(pickVoice([], KN)).toBeNull();
+    expect(pickVoice([], HI)).toBeNull();
   });
 });
 
@@ -97,7 +97,7 @@ describe('useTTS', () => {
 
   it('never speaks without a matching voice and reports missingVoice', () => {
     const { result } = renderHook(() => useTTS());
-    act(() => result.current.speak('hello', KN));
+    act(() => result.current.speak('hello', HI));
     expect(stub().speak).not.toHaveBeenCalled();
     expect(result.current.missingVoice).toBe(true);
   });

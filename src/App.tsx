@@ -1,3 +1,4 @@
+import { useLanguage } from './hooks/useLanguage';
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Outlet, Route, Routes } from 'react-router-dom';
 import { AppLayout } from './components/layout/AppLayout';
@@ -12,19 +13,20 @@ const ScanPage = lazy(() => import('./pages/ScanPage').then((module) => ({ defau
 const SettingsPage = lazy(() => import('./pages/SettingsPage').then((module) => ({ default: module.SettingsPage })));
 
 function RouteFallback() {
+  const { language } = useLanguage();
   return (
-    <div className="grid min-h-dvh place-items-center bg-canvas" role="status" aria-label="Loading page">
+    <div className="grid min-h-dvh place-items-center bg-canvas" role="status" aria-label={language.id === 'hi' ? 'पेज खुल रहा है' : 'Loading page'}>
       <span className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
     </div>
   );
 }
 
 function RequireSignedIn() {
-  const { user, signedOut } = useAuth();
-  if (signedOut && !user) {
+  const { user } = useAuth();
+  if (!user) {
     return <SignedOutGate />;
   }
-  return <Outlet />;
+  return <Outlet key={user.id} />;
 }
 
 function App() {

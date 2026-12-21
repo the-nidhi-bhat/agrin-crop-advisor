@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { getLanguageById, type Language } from "../lib/languages"
 
 const STORAGE_KEY = "agrin_language"
@@ -17,9 +17,26 @@ function readStored(): Language {
 export function useLanguage() {
   const [language, setLanguageState] = useState<Language>(readStored)
 
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail
+      setLanguageState(id ? getLanguageById(id) : readStored())
+    }
+    window.addEventListener("agrin-language", refresh)
+    window.addEventListener("storage", refresh)
+    return () => {
+      window.removeEventListener("agrin-language", refresh)
+      window.removeEventListener("storage", refresh)
+    }
+  }, [])
+
+  useEffect(() => {
+    document.documentElement.lang = language.id
+  }, [language.id])
+
   const setLanguage = useCallback((id: string) => {
     const next = getLanguageById(id)
-    setLanguageState(next)
+    window.dispatchEvent(new CustomEvent("agrin-language", { detail: next.id }))
     try {
       window.localStorage.setItem(STORAGE_KEY, next.id)
     } catch {

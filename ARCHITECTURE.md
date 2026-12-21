@@ -1,3 +1,11 @@
+# AgriX architecture
+
+See the [integrated runtime](docs/ARCHITECTURE.md), [API contract](docs/API_CONTRACT.md) and [release procedure](docs/RELEASE.md).
+
+## Historical design reference
+
+The following pre-integration guide is preserved for context. Current behavior is documented above.
+
 # AgriN — Architecture Guide
 
 This guide explains how AgriN is built and how a single scan moves through the system. It describes what the code actually does today.

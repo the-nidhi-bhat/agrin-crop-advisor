@@ -1,6 +1,13 @@
-# AgriN — AI-Powered Crop Health Companion
+# AgriX | Crop health guidance in English and Hindi
 
-AgriN turns a photo of an affected crop leaf into plain-language guidance a farmer can act on — in the language they actually read. Built for small-scale Indian farming, it runs entirely in the web browser with a server-side AI core: you choose a crop, photograph a leaf, and AgriN explains what it likely is and what to do next, then keeps every scan in a private history you can monitor over time.
+[![CI](https://github.com/the-nidhi-bhat/agrin-crop-advisor/actions/workflows/ci.yml/badge.svg)](https://github.com/the-nidhi-bhat/agrin-crop-advisor/actions/workflows/ci.yml)
+[Website](https://agrin-crop-advisor.vercel.app) · [Architecture](docs/ARCHITECTURE.md) · [API](docs/API_CONTRACT.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md)
+
+![AgriX landing page](docs/screenshots/overview.jpg)
+
+**Release candidate.** The browser requires the upload reservation migration. Read the [release checks and rollout plan](docs/RELEASE.md) before deploying.
+
+AgriX turns a photo of an affected crop leaf into plain-language guidance a farmer can act on — in the language they actually read. Built for small-scale Indian farming, it runs entirely in the web browser with a server-side AI core: you choose a crop, photograph a leaf, and AgriX explains what it likely is and what to do next, then keeps every scan in a private history you can monitor over time.
 
 One calm loop:
 
@@ -20,22 +27,22 @@ One calm loop:
 
 ---
 
-## Why AgriN
+## Why AgriX
 
 When a crop starts failing, a small farm's options are slow and uncertain: guess from memory, wait for an expert who may be far away, or treat blindly. The hardest step is the first one — *what is wrong with this plant?*
 
-AgriN shortens precisely that step. It turns a visible, photographable problem (leaf spots, curling, discolouration, wilting) into an honest, actionable read: what the photo shows, what to do next, and what to monitor. Every answer stays attached to that crop's private history, so patterns become visible over the season — and guidance is delivered in the language the farmer reads, not the language a model defaulted to.
+AgriX shortens precisely that step. It turns a visible, photographable problem (leaf spots, curling, discolouration, wilting) into an honest, actionable read: what the photo shows, what to do next, and what to monitor. Every answer stays attached to that crop's private history, so patterns become visible over the season — and guidance is delivered in the language the farmer reads, not the language a model defaulted to.
 
 ---
 
-## How AgriN Works
+## How AgriX Works
 
-1. **Choose a crop** — from 10 supported Indian crops.
+1. **Choose a crop** — choose a preset or enter a custom crop name; the diagnosis API accepts a validated custom crop name without a fixed crop allowlist.
 2. **Photograph an affected leaf** — validated, previewed, and stored privately.
 3. **AI analyzes the image** — server-side, with the crop as context.
 4. **Understand the likely condition** — disease name, what the photo shows, confidence when available.
 5. **Receive practical guidance** — clear, actionable treatment steps.
-6. **Choose a guidance language** — one of nine, with spoken audio when a device voice is installed.
+6. **Choose a guidance language** — the backend translation API accepts English and Hindi only. Speech is a browser feature and depends on a compatible installed voice.
 7. **Monitor the crop** — every scan is saved to Crop Health and grouped by crop.
 
 ```mermaid
@@ -60,13 +67,13 @@ Photo-based assessment runs through Google Gemini **on the server**. The browser
 
 Every result is structured the way a farmer needs it: **what the photo shows**, **what to do now**, and **what to monitor**. Guidance stays practical and locally actionable.
 
-### Nine-language guidance
+### English and Hindi backend guidance
 
-The advisory is translated on demand into **English, ಕನ್ನಡ, हिन्दी, मराठी, తెలుగు, தமிழ், മലയാളം, বাংলা, and ગુજરાતી** — and the whole app UI is available in all nine too.
+The backend translation Edge Function accepts only **English (`en`) and Hindi (`hi`)**. English returns the stored advisory; Hindi is generated on demand.
 
 ### Device voice guidance
 
-When a matching voice is installed on the device, guidance can be read aloud with the browser's speech synthesis — and when one isn't, AgriN says so rather than reading in the wrong language.
+When a matching voice is installed on the device, guidance can be read aloud with the browser's speech synthesis — and when one isn't, AgriX says so rather than reading in the wrong language.
 
 ### Crop Health
 
@@ -77,7 +84,7 @@ comparison appears side by side. Only real scan rows are shown — nothing is fa
 ### Farmer-friendly reading
 
 Every result can be shown in **Simple view** — the same honest data in short sentences,
-plain words, and big actions: *What AgriN found*, *What you may notice*, *Do now*, and
+plain words, and big actions: *What AgriX found*, *What you may notice*, *Do now*, and
 *Keep watching*. First-time visitors and judges can flip between Detailed and Simple
 from Settings with one click.
 
@@ -89,7 +96,7 @@ Supabase Auth, a private Storage bucket, Row-Level Security, and owner-scoped im
 
 No invented confidence levels, no fabricated weather, no fake SMS receipts, no guaranteed diagnosis. If the AI service is slow or busy, the app says so — and suggests a retry.
 
-First-time visitors can scan immediately: AgriN auto-creates a private session account (no sign-up wall), while standard email sign-in provides continuity across devices.
+First-time visitors can scan immediately: AgriX auto-creates a private session account (no sign-up wall), while standard email sign-in provides continuity across devices.
 
 ---
 
@@ -110,7 +117,6 @@ flowchart LR
         D["diagnose"]
         AD["advisory"]
         TR["translate"]
-        DE["deliver"]
         P[("PostgreSQL · Row-Level Security<br/>diagnoses · profiles · rate_limits")]
     end
 
@@ -125,16 +131,13 @@ flowchart LR
     E --> D
     E --> AD
     E --> TR
-    E --> DE
 
     D -->|"vision: image + crop context"| G
     AD -->|"advisory prompt"| G
     TR -->|"translate advisory"| G
-    DE -->|"Kannada translation"| G
 
     D -->|"insert / update rows"| P
     AD -->|"update advisory_text"| P
-    DE -->|"update translation + SMS status"| P
 
     E -->|"structured JSON result"| B
     B -->|"read own rows (RLS)"| P
@@ -142,7 +145,7 @@ flowchart LR
     B -->|"speak guidance"| T
 ```
 
-**Gemini requests are made server-side through Supabase Edge Functions. The browser never receives the Gemini API key.** The user's JWT is the only credential the browser holds, and every Edge Function is `verify_jwt = true`.
+**Gemini requests are made server-side through Supabase Edge Functions. The browser never receives the Gemini API key or service-role key.** The browser uses only the public Supabase anon key plus the user's JWT; every Edge Function is `verify_jwt = true`.
 
 - **Images** are stored in a **private Storage bucket** at `{user.id}/{uuid}.{ext}` — the owner folder is enforced by Storage policies, and the file is re-verified (magic bytes, size) by the server after upload.
 - **Database access is protected by Row-Level Security.** Browsers may only read their own rows; writes happen inside Edge Functions after ownership checks.
@@ -153,12 +156,12 @@ flowchart LR
 
 ## Google Technologies
 
-**Google Gemini API — `gemini-3.5-flash-lite`** is the AI engine at the heart of AgriN, invoked from Supabase Edge Functions:
+**Google Gemini API — `gemini-3.5-flash-lite`** is the AI engine at the heart of AgriX, invoked from Supabase Edge Functions:
 
 - **`diagnose`** sends the uploaded crop image (with crop context and location) to Gemini Vision, which returns a strict JSON diagnosis: disease, visible symptoms, treatment advisory, and a confidence label (`High | Medium | Low`) only when the model provides one.
 - **`advisory`** asks Gemini for a focused, plain-language treatment plan the farmer can start with locally available resources.
 - **`translate`** asks Gemini to translate that advisory on demand into the reader's chosen language (English returns the stored advisory directly, with no AI call).
-- **`deliver`** asks Gemini for a fluent Kannada translation used by the SMS-era preview, and records an honest status showing SMS is **simulated**.
+- `deliver` is retired. It returns HTTP 409 because no SMS provider is configured; it does not call Gemini, store a simulated receipt, or expose a phone number.
 
 Gemini API credentials remain **server-side** — injected through the Edge Function environment, never shipped to the browser.
 
@@ -168,7 +171,7 @@ Gemini is what turns a photo of a leaf into "here is what it likely is, and what
 
 ## Security & Privacy
 
-| Boundary | What AgriN does |
+| Boundary | What AgriX does |
 |---|---|
 | **Authentication** | Supabase Auth with email/password; sessions persist as JWTs; sign-in, sign-up, password reset, and sign-out. |
 | **JWT-protected functions** | All four Edge Functions run with `verify_jwt = true`; the user id always comes from the verified token, never from the request body. |
@@ -177,28 +180,28 @@ Gemini is what turns a photo of a leaf into "here is what it likely is, and what
 | **Image validation** | **Twice.** The browser checks type and size (≤ 5 MB) before upload; the Edge Function re-downloads and re-verifies magic bytes and size server-side. |
 | **Ownership checks / IDOR protection** | Every resource read (diagnosis, image, advisory) re-verifies ownership against `auth.uid()` before any action. |
 | **Server-side AI credentials** | The Gemini key exists only in the gitignored Edge Function environment. |
-| **Rate limiting** | Transactional per-user, per-endpoint limits (diagnose 5/hr; advisory, translate, deliver 10/hr) enforced in PostgreSQL. |
-| **Input sanitisation** | Crop and location fields are sanitised before reaching prompts; translation targets are allowlisted. |
+| **Rate limiting** | Transactional per-user quotas (diagnose 5/hr, advisory 10/hr, Hindi translation 10/hr, image upload 20/hr) enforced in PostgreSQL. |
+| **Input validation** | Request bodies are bounded; custom crop and location text is normalized; image paths and content signatures are verified; translation targets are allowlisted. |
 | **No committed credentials** | `.env`, `.env.local`, Edge Function `.env`, and logs are gitignored; the repo contains no real secrets. |
 
 ---
 
 ## AI Safety / Honesty
 
-AgriN is **AI-assisted crop care, not a professional agricultural diagnostic system**. That boundary is treated as a design principle, not a disclaimer:
+AgriX is **AI-assisted crop care, not a professional agricultural diagnostic system**. That boundary is treated as a design principle, not a disclaimer:
 
 - Confidence labels are shown **only when the model provides one** — never synthesized.
 - Weather is **never fabricated** — weather context is deliberately absent rather than guessed.
-- SMS delivery is **honestly labelled as simulated** — no fake "sent" receipt.
+- SMS delivery is **unavailable** — no provider is configured, and the endpoint returns a clear error without pretending to send anything.
 - Spoken guidance never silently substitutes a wrong-language voice — if no matching device voice exists, the Play control is disabled with a clear note.
 - AI failures (busy model, quota, timeout) are **surfaced honestly** with a retry path — never masked as a fake result.
-- Before applying anything, AgriN **recommends confirming with a local agricultural extension officer**.
+- Before applying anything, AgriX **recommends confirming with a local agricultural extension officer**.
 
 ---
 
 ## Supported Crops
 
-Crop selection is supported for any of these 10 crops:
+The interface supports presets and Unicode custom names. The diagnosis API accepts other validated crop names too; the generic vision pipeline is not a crop-specific disease database and has not been ground-truth validated for every crop.
 
 | Crop | Tip for a useful scan |
 |---|---|
@@ -213,66 +216,36 @@ Crop selection is supported for any of these 10 crops:
 | Sugarcane | Striped or reddened lesions on leaves |
 | Onion | Blotches, yellowing leaf tips, or rot |
 
->Crop selection indicates the crop is supported by the current generic AI pipeline; it is **not** a claim that every disease affecting that crop is covered.
+>The frontend custom-crop selector is part of the separate frontend integration. Selecting or naming a crop does **not** guarantee that every disease affecting it is covered.
 
 ---
 
 ## Languages
 
-AgriN supports **nine languages** end-to-end:
+The backend translation contract supports exactly **English and Hindi**:
 
 | Language | Native name | UI | AI advisory translation | Device voice |
 |---|---|---|---|---|
-| English | English | ✓ | ✓ (no AI call needed) | when a voice is installed |
-| Kannada | ಕನ್ನಡ | ✓ | ✓ | when a voice is installed |
-| Hindi | हिन्दी | ✓ | ✓ | when a voice is installed |
-| Marathi | मराठी | ✓ | ✓ | when a voice is installed |
-| Telugu | తెలుగు | ✓ | ✓ | when a voice is installed |
-| Tamil | தமிழ் | ✓ | ✓ | when a voice is installed |
-| Malayalam | മലയാളം | ✓ | ✓ | when a voice is installed |
-| Bengali | বাংলা | ✓ | ✓ | when a voice is installed |
-| Gujarati | ગુજરાતી | ✓ | ✓ | when a voice is installed |
+| English | English | Supported | ✓ (no AI call needed) | only when a compatible voice is installed |
+| Hindi | हिन्दी | Supported | ✓ | only when a compatible Hindi voice is installed |
 
 There is an important distinction:
 
-- **UI language** — the app interface itself is fully translated into each language.
-- **AI advisory translation** — the AI-generated guidance is translated **on demand** per language and cached during the visit.
-- **Device voice** — spoken guidance uses the browser's speech synthesis (Web Speech API) with the best matching installed voice. **Spoken audio is only offered when a matching voice exists on the device** — AgriN never reads guidance silently in a wrong language.
+- **UI language** — English and Hindi.
+- **AI advisory translation** — the backend translates guidance on demand into Hindi; English returns the stored advisory unchanged.
+- **Device voice** — spoken guidance uses the browser's speech synthesis (Web Speech API) with the best matching installed voice. **Spoken audio is only offered when a matching voice exists on the device** — AgriX never reads guidance silently in a wrong language.
 
 ---
 
-## Demo
+## Try a scan
 
-- **Demo video:** coming before submission.
-- **Live application:** deployed URL to be added before submission.
+Open the scanner, select a crop or enter its local name, and choose a clear leaf photo. Include the affected edge and healthy tissue. If the result is uncertain, retake the photo in daylight. Switch to Hindi for translated guidance or use the speaker control when a matching device voice is available.
 
-The demo walks the **golden path**, which was verified end-to-end during development: sign in (or auto-provision) → choose Tomato → upload a real tomato-leaf photo → Gemini diagnosis → advisory → guidance in the chosen language, with device audio → saved scan in Crop Health. Everything shown is real — auth, storage, PostgreSQL, Edge Functions, and the Google Gemini API.
+| Crop selection in Hindi | Example assessment in English |
+| --- | --- |
+| <img src="docs/screenshots/scan-hi.jpg" width="300" alt="Hindi crop and photo controls"> | <img src="docs/screenshots/example-report.jpg" width="300" alt="Illustrative report with low confidence"> |
 
-> Because Gemini operates on a free-tier quota, the demo may occasionally hit a fair-use limit; the app then shows an honest message and the retry path, never a fabricated result.
-
----
-
-## Screenshots
-
-Real captures from the current AgriN UI.
-
-![Landing — light](docs/screenshots/landing-light.png)
-
-The premium landing page in light mode, with hero imagery.
-
-![Landing — dark](docs/screenshots/landing-dark.png)
-
-The dark theme applied to the landing page.
-
-![Scan](docs/screenshots/scan.png)
-
-The scan form: crop selector, photo upload with live preview, and optional location/phone fields.
-
-![Mobile](docs/screenshots/mobile.png)
-
-The responsive app on a mobile viewport.
-
----
+These release candidate captures use a simulated report. The hosted site may run an older version until [release checks](docs/RELEASE.md) pass.
 
 ## Tech Stack
 
@@ -290,23 +263,31 @@ The responsive app on a mobile viewport.
 | TTS | Web Speech API (device voices) |
 | Routing | react-router-dom |
 | Testing | Vitest + React Testing Library, oxlint |
-| AI model | Gemini 3.5 Flash-Lite (`gemini-3.5-flash-lite`) |
 
 ---
+
+## Troubleshooting
+
+| Symptom | What to check |
+| --- | --- |
+| Upload fails before analysis | Check the session, 5 MiB limit, supported raster type and reservation migration. |
+| Guidance is unavailable | Check server-side Gemini configuration and quota. Avoid repeated submissions. |
+| Reset link opens the wrong site | Match the Auth redirect allowlist to the frontend origin and recovery route. |
+| History appears empty | Check the signed-in identity. Guest history belongs to the original session. |
 
 ## Local Development
 
 ### Prerequisites
 
-- **Node.js 18+** (built against Node 24)
+- **Node.js 24**
 - **Docker Desktop** (for the local Supabase stack)
-- **Supabase CLI** (`npm i -g supabase`, or pinned via `npx supabase`)
+- **Supabase CLI** (included with npm ci)
 - A **Google Gemini API key** for real AI calls (optional — everything else works without it)
 
 ### 1. Install dependencies
 
 ```bash
-npm install
+npm ci
 ```
 
 ### 2. Start the local Supabase stack
@@ -369,13 +350,7 @@ Real values are never committed — `.env.local` and `supabase/functions/.env` a
 
 ## Testing & Verification
 
-Verified against the current repository:
-
-- **`npm run test`** — **123 tests passing across 13 files** (Vitest + React Testing Library): auth, scan flow, crop selection, language configuration and translation, result rendering, and TTS behaviour.
-- **`npm run lint`** — no errors (oxlint may report informational Fast Refresh warnings).
-- **`npm run build`** — type-check (`tsc -b`) and production build succeed.
-- **Browser verification** — component and unit suites run in jsdom. Responsive browser automation is required before deployment and is not claimed here until run.
-- **End-to-end (real AI)** — real Supabase/Gemini verification requires Docker infrastructure and live credentials. It is therefore reported as a deployment-time blocker, not as locally passed.
+Backend, database, build, and dependency verification results are tracked in [`docs/verification/BACKEND_SECURITY_VERIFICATION.md`](docs/verification/BACKEND_SECURITY_VERIFICATION.md). Passing local tests do not establish that the hosted Supabase or Gemini integration is configured.
 
 ---
 
@@ -395,8 +370,8 @@ src/
 supabase/
   config.toml          # local stack configuration
   migrations/          # SQL schema, RLS, rate-limit RPC
-  functions/           # edge functions: diagnose / advisory / deliver / translate
-    _shared/agrin.ts   # auth, rate-limit, Gemini, and response helpers
+  functions/           # edge functions: diagnose / advisory / translate; deliver is retired
+    _shared/agrin.ts   # auth, rate-limit, Gemini, request, and response helpers
     .env               # server-side Gemini key (gitignored)
 docs/
   migration-design.md  # Firebase → Supabase migration history
@@ -409,11 +384,14 @@ docs/
 
 - **Not a substitute for professional diagnosis.** Results are advisory; always confirm treatment with a local agricultural extension officer.
 - **AI output can be imperfect.** Gemini reads the photo and can be wrong or uncertain; confidence is shown only when the model provides it.
-- **Voice depends on the device.** All nine languages are supported for guidance; spoken audio requires a matching installed voice, otherwise the Play control is disabled with an honest note.
+- **Voice depends on the device.** Speech is browser-side; a compatible English or Hindi voice must be installed, otherwise playback must be unavailable with an honest explanation.
 - **No weather or climate advisories** — deliberately left unimplemented rather than fabricated.
 - **Crop support is selectable, generic-pipeline processing** — not an exhaustive per-crop disease database.
 - **Gemini free-tier quota** affects how often real scans can run; the app surfaces this honestly with a retry path.
-- **SMS delivery is simulated** (no provider connected) and clearly labelled as such.
+- **SMS delivery is unavailable.** No provider is connected; the retired endpoint returns HTTP 409 without storing a simulated receipt.
+
+- **Live backend verification is pending.** The hosted project still needs the candidate migration, functions and a post-rollout smoke test.
+- **Deletion and retention are limited.** User-owned diagnosis rows cascade with account removal, but there is no user-facing deletion workflow for associated Storage objects; do not claim complete data erasure.
 
 ---
 
@@ -423,4 +401,4 @@ MIT — see [`LICENSE`](LICENSE).
 
 ## Disclaimer
 
-AgriN provides AI-assisted crop guidance for general care. Results are advisory and not a professional or definitive agricultural diagnosis. Local conditions, soil, and weather differ — always confirm any treatment with a local agricultural extension officer before applying it.
+AgriX provides AI-assisted crop guidance for general care. Results are advisory and not a professional or definitive agricultural diagnosis. Local conditions, soil, and weather differ — always confirm any treatment with a local agricultural extension officer before applying it.

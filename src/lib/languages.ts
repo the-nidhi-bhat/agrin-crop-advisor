@@ -17,14 +17,7 @@ export interface Language {
  */
 export const LANGUAGES: Language[] = [
   { id: "en", name: "English", nativeName: "English", ttsLocale: "en-IN" },
-  { id: "kn", name: "Kannada", nativeName: "ಕನ್ನಡ", ttsLocale: "kn-IN" },
   { id: "hi", name: "Hindi", nativeName: "हिन्दी", ttsLocale: "hi-IN" },
-  { id: "mr", name: "Marathi", nativeName: "मराठी", ttsLocale: "mr-IN" },
-  { id: "te", name: "Telugu", nativeName: "తెలుగు", ttsLocale: "te-IN" },
-  { id: "ta", name: "Tamil", nativeName: "தமிழ்", ttsLocale: "ta-IN" },
-  { id: "ml", name: "Malayalam", nativeName: "മലയാളം", ttsLocale: "ml-IN" },
-  { id: "bn", name: "Bengali", nativeName: "বাংলা", ttsLocale: "bn-IN" },
-  { id: "gu", name: "Gujarati", nativeName: "ગુજરાતી", ttsLocale: "gu-IN" },
 ]
 
 export function getLanguageById(id: string): Language {

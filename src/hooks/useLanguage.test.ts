@@ -15,9 +15,9 @@ describe('useLanguage', () => {
 
   it('persists the selection to localStorage and returns the new language', () => {
     const { result } = renderHook(() => useLanguage());
-    act(() => result.current.setLanguage('kn'));
-    expect(result.current.language.id).toBe('kn');
-    expect(window.localStorage.getItem('agrin_language')).toBe('kn');
+    act(() => result.current.setLanguage('hi'));
+    expect(result.current.language.id).toBe('hi');
+    expect(window.localStorage.getItem('agrin_language')).toBe('hi');
   });
 
   it('reads any stored available language on initial mount', () => {

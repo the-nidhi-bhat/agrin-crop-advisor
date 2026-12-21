@@ -1,5 +1,7 @@
 # AgriN Godmode Audit
 
+> Historical snapshot of an earlier branch. Do not treat its feature classifications or test counts as current release evidence. See [`BACKEND_SECURITY_VERIFICATION.md`](verification/BACKEND_SECURITY_VERIFICATION.md) and [`API_CONTRACT.md`](API_CONTRACT.md).
+
 ## Baseline
 
 - Repository: `the-nidhi-bhat/agrin-crop-advisor`

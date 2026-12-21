@@ -1,5 +1,7 @@
 # AgriN Godmode Progress
 
+> Historical snapshot of an earlier branch. SMS, language, and verification statements below do not describe the current backend contract. See [`BACKEND_SECURITY_VERIFICATION.md`](verification/BACKEND_SECURITY_VERIFICATION.md) and [`API_CONTRACT.md`](API_CONTRACT.md).
+
 ## Completed
 
 - Established working branch `codex/agrix-production-readiness`

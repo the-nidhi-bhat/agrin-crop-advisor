@@ -48,11 +48,15 @@ async function ensureSignedIn(): Promise<SignInStatus> {
   return "unavailable";
 }
 
+// React Strict Mode remounts effects while session bootstrap may still be pending.
+let bootstrap: Promise<SignInStatus> | undefined;
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const t = useT();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const [pendingRecovery, setPendingRecovery] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -67,19 +71,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSignedOut(false);
         setUnavailable(false);
       }
-      setLoading(false);
+      if (event === "SIGNED_OUT") setSignedOut(true);
+      if (session || event === "SIGNED_OUT") setLoading(false);
     });
 
-    ensureSignedIn()
+    bootstrap ??= ensureSignedIn().finally(() => { bootstrap = undefined; });
+    bootstrap
       .then((status) => {
         if (cancelled) return;
         setSignedOut(status === "signed-out");
         setUnavailable(status === "unavailable");
         setLoading(false);
       })
-      .catch((error) => {
+      .catch(() => {
         if (cancelled) return;
-        console.error("Supabase auth failed", error);
         setUnavailable(true);
         setLoading(false);
       });
@@ -104,12 +109,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signUp = useCallback(
     async (email: string, password: string, name?: string): Promise<AuthResult> => {
       try {
-        const { error } = await supabase.auth.signUp({
+        const { data, error } = await supabase.auth.signUp({
           email,
           password,
           options: name?.trim() ? { data: { full_name: name.trim() } } : undefined,
         });
         if (error) return { error: humanizeAuthError(error) };
+        if (!data?.session) return { error: null, confirmationRequired: true };
         clearSignedOutFlag();
         return { error: null };
       } catch (error) {
@@ -125,7 +131,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    await supabase.auth.signOut();
+    setSignOutFailed(false);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } catch {
+      clearSignedOutFlag();
+      setSignOutFailed(true);
+      return;
+    }
     setUser(null);
     setPendingRecovery(false);
     setSignedOut(true);
@@ -155,7 +169,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   if (loading) {
-    return null;
+    return <main role="status" className="grid min-h-dvh place-items-center"><span className="animate-pulse text-xl font-bold text-primary">AgriX</span></main>;
   }
 
   if (unavailable && !user) {
@@ -193,6 +207,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signIn,
         signUp,
         signOut,
+        signOutFailed,
         requestPasswordReset,
         updatePassword,
         signedOut,

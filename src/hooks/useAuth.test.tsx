@@ -31,9 +31,10 @@ const AUTO_CREDS_KEY = 'agrin_auto_creds';
 const SESSION = { user: { id: 'user-1' } };
 
 function Probe() {
-  const { signedOut, signIn, signOut } = useAuth();
+  const { signedOut, signIn, signOut, signOutFailed } = useAuth();
   return (
     <>
+      {signOutFailed && <p role="alert">Retry</p>}
       <div>{signedOut ? 'SIGNED-OUT' : 'App content'}</div>
       <button type="button" onClick={() => void signIn('farmer@example.com', 'real-password')}>
         Sign in
@@ -123,7 +124,7 @@ describe('AuthProvider — anonymous session lifecycle', () => {
     renderApp();
 
     expect(
-      await screen.findByRole('heading', { name: "Couldn't reach AgriN" }),
+      await screen.findByRole('heading', { name: "Couldn't reach AgriX" }),
     ).toBeInTheDocument();
     expect(screen.queryByText('App content')).not.toBeInTheDocument();
   });
@@ -164,6 +165,16 @@ describe('AuthProvider — sign-out flag lives in localStorage', () => {
 });
 
 describe('AuthProvider — honest auth failure', () => {
+  it('keeps the session visible when logout fails', async () => {
+    mockAuth.getSession.mockResolvedValue({ data: { session: SESSION } });
+    mockAuth.signOut.mockResolvedValue({ error: new Error('offline') });
+    renderApp();
+    fireEvent.click(await screen.findByRole('button', { name: 'Sign out' }));
+    await screen.findByText('Retry');
+    expect(localStorage.getItem(SIGNED_OUT_KEY)).toBeNull();
+    expect(screen.queryByText('SIGNED-OUT')).toBeNull();
+  });
+
   it('shows a recoverable error screen when Supabase is unreachable', async () => {
     mockAuth.getSession.mockImplementation(() => {
       throw new Error('fetch failed');
@@ -172,7 +183,7 @@ describe('AuthProvider — honest auth failure', () => {
     renderApp();
 
     expect(
-      await screen.findByRole('heading', { name: "Couldn't reach AgriN" }),
+      await screen.findByRole('heading', { name: "Couldn't reach AgriX" }),
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(screen.queryByText('App content')).not.toBeInTheDocument();
@@ -187,7 +198,7 @@ describe('AuthProvider — honest auth failure', () => {
 
     renderApp();
 
-    await screen.findByRole('heading', { name: "Couldn't reach AgriN" });
+    await screen.findByRole('heading', { name: "Couldn't reach AgriX" });
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('App content')).toBeInTheDocument();

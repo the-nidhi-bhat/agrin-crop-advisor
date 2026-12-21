@@ -1,3 +1,8 @@
+import { sanitizeCropName, sanitizeLocation } from '../../supabase/functions/_shared/validation';
+import { imageExtension } from '../lib/images';
+import { useLocation } from 'react-router-dom';
+import { cropLabel } from '../lib/cropLabel';
+import { useLanguage } from '../hooks/useLanguage';
 import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js';
 import { ImageIcon, RefreshCw, ScanLine, ShieldCheck, SunMedium } from 'lucide-react';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -28,10 +33,6 @@ interface AdvisoryResult {
   advisory: string;
   weather: null;
 }
-interface DeliverResult {
-  translatedAdvisory: string;
-  smsStatus: { simulated: boolean; to?: string | null } | null;
-}
 
 // ponytail: 45s heuristic only drives the visible "taking longer than expected"
 // note — not a completion promise. The backend owns the real timeouts (25s
@@ -47,6 +48,7 @@ async function invoke<T>(path: string, body: Record<string, unknown>): Promise<T
 export function ScanPage() {
   const { user } = useAuth();
   const t = useT();
+  const { language } = useLanguage();
 
   async function friendlyMessage(err: unknown): Promise<string> {
     if (err instanceof FunctionsHttpError || err instanceof FunctionsRelayError) {
@@ -55,12 +57,12 @@ export function ScanPage() {
       const code = body.error?.code;
       const message = body.error?.message;
       if (code === 'resource-exhausted') {
-        return message || t('scan.errQuota');
+        return (!hi && message) || t('scan.errQuota');
       }
       if (code === 'unavailable') {
         return t('scan.errUnavailable');
       }
-      if (message) return message;
+      if (!hi && message) return message;
       return t('scan.errGeneric');
     }
     if (err instanceof FunctionsFetchError) {
@@ -70,9 +72,17 @@ export function ScanPage() {
   }
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
-  const [crop, setCrop] = useState(CROPS[0].name);
+  const { search } = useLocation();
+  const [preset, setPreset] = useState(() => {
+    const requested = new URLSearchParams(search).get('crop');
+    return CROPS.find(option => option.id === requested)?.name ?? CROPS[0].name;
+  });
+  const [custom, setCustom] = useState(new URLSearchParams(search).get('crop') === 'custom');
+  const [name, setName] = useState('');
+  const hi = language.id === 'hi';
+  const crop = custom ? sanitizeCropName(name) ?? '' : preset;
+  const validCrop = Boolean(crop);
   const [location, setLocation] = useState('');
-  const [phone, setPhone] = useState('');
   const [phase, setPhase] = useState<Phase>('form');
   const [step, setStep] = useState(0);
   const [isSlow, setIsSlow] = useState(false);
@@ -90,8 +100,24 @@ export function ScanPage() {
     [],
   );
 
-  const handleFileChange = (selectedFile: File) => {
+  useEffect(() => {
+    if (phase === 'form' && runId.current > 0) {
+      document.querySelector<HTMLElement>('.scanner [role="alert"], .scanner h1')?.focus();
+    }
+    if (phase !== 'form') {
+      document.querySelector<HTMLElement>('.report h1, .analysis-progress h1')?.focus();
+    }
+  }, [phase]);
+
+  useEffect(() => () => {
     if (preview) URL.revokeObjectURL(preview);
+  }, [preview]);
+
+  useEffect(() => {
+    if (error && phase === 'form') document.querySelector<HTMLElement>('.scanner [role="alert"]')?.focus();
+  }, [error, phase]);
+
+  const handleFileChange = (selectedFile: File) => {
     setFile(selectedFile);
     setPreview(URL.createObjectURL(selectedFile));
     setError(null);
@@ -99,7 +125,6 @@ export function ScanPage() {
 
   const startOver = () => {
     if (slowTimer.current) window.clearTimeout(slowTimer.current);
-    if (preview) URL.revokeObjectURL(preview);
     submitting.current = false;
     runId.current++;
     setFile(null);
@@ -122,6 +147,10 @@ export function ScanPage() {
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submitting.current) return;
+    if (!validCrop) {
+      document.getElementById('crop-name')?.focus();
+      return;
+    }
     if (!file || !preview) {
       setError(t('scan.errNoPhoto'));
       return;
@@ -130,14 +159,16 @@ export function ScanPage() {
       setError(t('scan.errConnecting'));
       return;
     }
-    if (phone.trim()) {
-      const digits = phone.replace(/\D/g, '');
-      if (!/^[+\d][\d\s\-().]{6,24}$/.test(phone.trim()) || digits.length < 7 || digits.length > 15) {
-        setError(t('scan.phoneInvalid'));
-        return;
-      }
+    const place = location.trim() ? sanitizeLocation(location) : '';
+    if (place === null) {
+      setError(hi ? 'स्थान का नाम 80 अक्षरों तक लिखें।' : 'Enter a place name of up to 80 characters.');
+      return;
     }
-
+    const ext = imageExtension(file.type);
+    if (!ext) {
+      setError(t('upload.notImage'));
+      return;
+    }
     submitting.current = true;
     setError(null);
     setIsSlow(false);
@@ -149,9 +180,18 @@ export function ScanPage() {
 
     try {
       const fileId = crypto.randomUUID();
-      const ext = file.name.split('.').pop() || 'jpg';
       const storagePath = `${user.id}/${fileId}.${ext}`;
 
+      const { data: reserved, error: reservationError } = await supabase.rpc('reserve_upload', {
+        p_path: storagePath,
+      });
+      if (runId.current !== currentRun) return;
+      if (reservationError || reserved !== true) {
+        if (slowTimer.current) window.clearTimeout(slowTimer.current);
+        setError(reservationError ? t('scan.errUnavailable') : t('scan.uploadQuota'));
+        setPhase('form');
+        return;
+      }
       const { error: uploadError } = await supabase.storage
         .from('uploads')
         .upload(storagePath, file, { contentType: file.type || 'image/jpeg' });
@@ -160,38 +200,31 @@ export function ScanPage() {
       setStep(1);
 
       const diagnosis = await invoke<DiagnosisResult>('diagnose', {
-        imageUrl: storagePath,
+        imagePath: storagePath,
         crop,
-        location,
-        phoneNumber: phone,
+        location: place,
       });
       if (runId.current !== currentRun) return;
       setStep(2);
 
       const advisory = await invoke<AdvisoryResult>('advisory', { diagnosisId: diagnosis.id });
       if (runId.current !== currentRun) return;
-      setStep(3);
-
-      const deliver = await invoke<DeliverResult>('deliver', { diagnosisId: diagnosis.id });
-      if (runId.current !== currentRun) return;
-
       if (slowTimer.current) window.clearTimeout(slowTimer.current);
       setResult({
         ...diagnosis,
         advisory: advisory.advisory,
         weather: advisory.weather,
-        translatedAdvisory: deliver.translatedAdvisory,
-        smsStatus: deliver.smsStatus,
       } satisfies ScanResultData);
       setPhase('result');
     } catch (err) {
-      if (slowTimer.current) window.clearTimeout(slowTimer.current);
       if (runId.current !== currentRun) return;
-      console.error('Scan failed', err);
-      setError(await friendlyMessage(err));
+      if (slowTimer.current) window.clearTimeout(slowTimer.current);
+      const message = await friendlyMessage(err);
+      if (runId.current !== currentRun) return;
+      setError(message);
       setPhase('form');
     } finally {
-      submitting.current = false;
+      if (runId.current === currentRun) submitting.current = false;
     }
   };
 
@@ -215,24 +248,42 @@ export function ScanPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="scanner space-y-8">
       <SectionHeader
         eyebrow={t('scan.eyebrow')}
         title={t('scan.title')}
         description={t('scan.description')}
       />
 
-      <JourneyStepper current={1} compact />
 
-      <div className="grid gap-6 lg:grid-cols-[1fr_300px]">
-        <form onSubmit={handleSubmit} className="space-y-6" noValidate>
-          <Card className="space-y-6">
+
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_260px]">
+        <form onSubmit={handleSubmit} className="min-w-0 space-y-6" noValidate>
+          <Card className="scan-panel space-y-6">
             <section aria-labelledby="step-crop">
               <h2 id="step-crop" className="mb-3 flex items-baseline gap-2 font-bold text-ink">
                 <span className="text-xs font-extrabold text-primary">01</span>{' '}
                 {t('scan.stepCrop')}
               </h2>
-              <CropSelector value={crop} onChange={setCrop} />
+              <CropSelector value={custom ? '' : preset} onChange={value => {
+                setCustom(false);
+                setPreset(value);
+              }} />
+              <button type="button" className="custom-choice" aria-expanded={custom}
+                onClick={() => setCustom(!custom)}>
+                {custom ? (hi ? 'सूची से चुनें' : 'Use a preset') : (hi ? 'अन्य फ़सल का नाम लिखें' : 'Enter another crop')}
+              </button>
+              {custom && (
+                <Field htmlFor="crop-name" label={hi ? 'फ़सल का नाम' : 'Crop name'}>
+                  <input id="crop-name" className={controlClass} value={name} maxLength={80}
+                    onChange={event => setName(event.target.value)} aria-describedby="crop-format"
+                    aria-invalid={Boolean(name) && !validCrop} />
+                  <p id="crop-format" className={name && !validCrop ? 'text-danger' : 'text-muted'}>
+                    {hi ? '80 अक्षरों तक लिखें, जैसे आम। हर फ़सल की पहचान संभव नहीं है।' :
+                      'Up to 80 characters, for example Mango. The model may not recognize every crop.'}
+                  </p>
+                </Field>
+              )}
             </section>
 
             <section aria-labelledby="step-photo">
@@ -240,6 +291,10 @@ export function ScanPage() {
                 <span className="text-xs font-extrabold text-primary">02</span>{' '}
                 {t('scan.stepPhoto')}
               </h2>
+              <p className="capture-note">
+                {validCrop && <strong>{cropLabel(crop, language.id)} · </strong>}
+                {hi ? 'पूरी पत्ती दिखाएँ। प्राकृतिक रोशनी में तस्वीर लें। अधिकतम 5 MB।' : 'Show the whole leaf in natural light. Up to 5 MB.'}
+              </p>
               <UploadZone preview={preview} onChange={handleFileChange} onError={setError} />
             </section>
 
@@ -254,7 +309,7 @@ export function ScanPage() {
                 hint={t('scan.locationHint')}
               >
                 <input
-                  id="scan-location"
+                  id="scan-location" maxLength={80}
                   type="text"
                   autoComplete="address-level1"
                   placeholder={t('scan.locationPlaceholder')}
@@ -263,27 +318,12 @@ export function ScanPage() {
                   className={controlClass}
                 />
               </Field>
-              <Field
-                label={t('scan.phone')}
-                htmlFor="scan-phone"
-                hint={t('scan.phoneHint')}
-              >
-                <input
-                  id="scan-phone"
-                  type="tel"
-                  autoComplete="tel"
-                  inputMode="tel"
-                  placeholder={t('scan.phonePlaceholder')}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
-                  className={controlClass}
-                />
-              </Field>
             </section>
           </Card>
 
           {error && (
             <div
+              tabIndex={-1}
               role="alert"
               className="rounded-control border border-danger/30 bg-danger-soft p-4 text-sm font-medium text-danger"
             >
@@ -291,16 +331,16 @@ export function ScanPage() {
             </div>
           )}
 
-          <div className="sticky bottom-24 z-30 -mx-4 border-t border-line bg-surface/95 px-4 pb-4 pt-3 backdrop-blur lg:static lg:mx-0 lg:border-0 lg:bg-transparent lg:px-0 lg:pb-0 lg:pt-0">
+          <div className="scan-submit">
             {preview && (
               <p className="mb-2 truncate text-xs font-semibold text-muted">
                 {t('scan.ready')}{' '}
-                <span className="rounded-full bg-primary-soft px-2 py-0.5 text-primary">{crop}</span>
+                <span className="rounded-full bg-primary-soft px-2 py-0.5 text-primary">{cropLabel(crop, language.id)}</span>
                 <span aria-hidden> · </span>
                 {file?.name}
               </p>
             )}
-            <Button type="submit" size="lg" className="w-full" disabled={!file}>
+            <Button type="submit" size="lg" className="w-full" disabled={!file || !validCrop}>
               <ScanLine size={18} aria-hidden />
               {t('scan.scanButton')}
             </Button>
@@ -308,7 +348,7 @@ export function ScanPage() {
         </form>
 
         {/* Guidance sidebar */}
-        <aside className="space-y-4">
+        <aside aria-label={t('scan.stepPhoto')} className="photo-notes space-y-4">
           <Card className="bg-primary-soft/50">
             <h3 className="flex items-center gap-2 font-bold text-ink">
               <SunMedium size={17} className="text-primary" aria-hidden />

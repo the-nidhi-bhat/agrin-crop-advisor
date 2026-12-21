@@ -17,6 +17,8 @@ import {
   readJson,
   serviceClient,
 } from "../_shared/agrin.ts";
+import { MAX_ADVISORY_LENGTH } from "../_shared/validation.ts";
+import { buildAdvisoryPrompt } from "../_shared/prompts.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return corsResponse();
@@ -31,32 +33,39 @@ Deno.serve(async (req) => {
 
     // Ownership + context first, so rate-limit slots aren't burned on foreign ids.
     const diagnosis = await loadOwnDiagnosis(uid, diagnosisId);
-    const { cropType, crop, disease, diseaseIdentified, location } = diagnosis;
-    const planted = crop || cropType || "crops";
-    const issue = disease || diseaseIdentified || "Unknown disease";
+    const planted = diagnosis.crop || "crops";
+    const issue = diagnosis.disease || "Unknown disease";
 
     await rateLimit(token, "advisory", 10);
 
-    const prompt = `You are an expert, practical agronomist.
-The farmer is growing ${planted} in ${location || "an unknown location"}.
-We have identified the following issue: ${issue}.
-
-Provide a short, plain-language treatment advisory that a rural farmer can act on immediately using locally available resources. Focus on immediate next steps.
-Keep the tone supportive and authoritative. Do not use markdown. Limit to 3-4 sentences.`;
-
+    const prompt = buildAdvisoryPrompt(
+      planted,
+      diagnosis.location || "unknown",
+      issue,
+    );
     const advisoryText = await callGemini(prompt);
-    if (!advisoryText || advisoryText.length < 10) {
+    if (
+      !advisoryText ||
+      advisoryText.length < 10 ||
+      advisoryText.length > MAX_ADVISORY_LENGTH
+    ) {
       throw httpError("internal", "The AI generated an empty or invalid advisory.");
     }
 
-    await serviceClient()
+    const { data: updated, error: updateError } = await serviceClient()
       .from("diagnoses")
       .update({
         advisory_text: advisoryText,
         weather_context: null, // no fabricated weather
         updated_at: new Date().toISOString(),
       })
-      .eq("id", diagnosisId);
+      .eq("id", diagnosisId)
+      .eq("user_id", uid)
+      .select("id")
+      .maybeSingle();
+    if (updateError || !updated) {
+      throw httpError("internal", "Failed to save the advisory.");
+    }
 
     return ok({
       status: "success",

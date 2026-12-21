@@ -1,4 +1,4 @@
-import { ListChecks, LogOut, MessageSquareText, Moon, ScanLine, ShieldCheck, Speaker, Sparkles, Sun } from 'lucide-react';
+import { ListChecks, LogOut, Moon, ScanLine, ShieldCheck, Speaker, Sparkles, Sun } from 'lucide-react';
 import { LanguageSelector } from '../components/settings/LanguageSelector';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -13,7 +13,7 @@ import { useT } from '../lib/strings';
 const APP_VERSION = '0.6.0';
 
 export function SettingsPage() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, signOutFailed } = useAuth();
   const { language, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
   const { presentation, setPresentation } = usePresentation();
@@ -38,7 +38,7 @@ export function SettingsPage() {
   ];
 
   return (
-    <div className="space-y-6">
+    <div className="preferences space-y-6">
       <SectionHeader
         eyebrow={t('settings.eyebrow')}
         title={t('settings.title')}
@@ -47,7 +47,7 @@ export function SettingsPage() {
 
       <Card>
         <div className="flex flex-wrap items-center gap-3">
-          <h3 className="font-bold text-ink">{t('settings.account')}</h3>
+          <h2 className="font-bold text-ink">{t('settings.account')}</h2>
           <Badge tone="soft">{label}</Badge>
         </div>
         <dl className="mt-4 space-y-3 text-sm">
@@ -67,10 +67,6 @@ export function SettingsPage() {
             <dt className="text-muted">{t('settings.diagnosisRuns')}</dt>
             <dd className="font-semibold text-ink">{t('settings.rateLimited')}</dd>
           </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <dt className="text-muted">{t('settings.smsDelivery')}</dt>
-            <dd className="font-semibold text-ink">{t('settings.currentlySimulated')}</dd>
-          </div>
         </dl>
         <Button
           variant="secondary"
@@ -81,10 +77,11 @@ export function SettingsPage() {
           <LogOut size={16} aria-hidden />
           {t('settings.signOut')}
         </Button>
+        {signOutFailed && <p role="alert" className="mt-3 text-danger">{t('auth.signOutFailed')}</p>}
       </Card>
 
       <Card>
-        <h3 className="font-bold text-ink">{t('settings.language')}</h3>
+        <h2 className="font-bold text-ink">{t('settings.language')}</h2>
         <p className="mt-1 text-sm text-muted">{t('settings.languageCopy')}</p>
         <div className="mt-4">
           <LanguageSelector value={language.id} onChange={setLanguage} />
@@ -93,7 +90,7 @@ export function SettingsPage() {
       </Card>
 
       <Card>
-        <h3 className="font-bold text-ink">{t('settings.theme')}</h3>
+        <h2 className="font-bold text-ink">{t('settings.theme')}</h2>
         <p className="mt-1 text-sm text-muted">{t('settings.themeCopy')}</p>
         <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label={t('settings.theme')}>
           {themeOptions.map((option) => (
@@ -117,7 +114,7 @@ export function SettingsPage() {
       </Card>
 
       <Card>
-        <h3 className="font-bold text-ink">{t('settings.presentation')}</h3>
+        <h2 className="font-bold text-ink">{t('settings.presentation')}</h2>
         <p className="mt-1 text-sm text-muted">{t('settings.presentationCopy')}</p>
         <div
           className="mt-4 grid gap-2 sm:grid-cols-2"
@@ -153,21 +150,12 @@ export function SettingsPage() {
         <p className="mt-3 text-xs text-muted">{t('settings.presentationHint')}</p>
       </Card>
 
-      <Card>
-        <div className="flex items-start gap-3">
-          <MessageSquareText size={18} aria-hidden className="mt-0.5 shrink-0 text-primary" />
-          <div>
-            <h3 className="font-bold text-ink">{t('settings.notifications')}</h3>
-            <p className="mt-1 text-sm text-muted">{t('settings.notificationsCopy')}</p>
-          </div>
-        </div>
-      </Card>
 
       <Card>
         <div className="flex items-start gap-3">
           <Speaker size={18} aria-hidden className="mt-0.5 shrink-0 text-primary" />
           <div>
-            <h3 className="font-bold text-ink">{t('settings.audio')}</h3>
+            <h2 className="font-bold text-ink">{t('settings.audio')}</h2>
             <p className="mt-1 text-sm text-muted">{t('settings.audioCopy')}</p>
           </div>
         </div>
@@ -177,7 +165,7 @@ export function SettingsPage() {
         <div className="flex items-start gap-3">
           <ShieldCheck size={18} aria-hidden className="mt-0.5 shrink-0 text-primary" />
           <div>
-            <h3 className="font-bold text-ink">{t('settings.privacy')}</h3>
+            <h2 className="font-bold text-ink">{t('settings.privacy')}</h2>
             <p className="mt-1 text-sm text-muted">{t('settings.privacyCopy')}</p>
           </div>
         </div>
@@ -187,9 +175,9 @@ export function SettingsPage() {
         <div className="flex items-start gap-3">
           <Sparkles size={18} aria-hidden className="mt-0.5 shrink-0 text-primary" />
           <div>
-            <h3 className="font-bold text-ink">{t('settings.about')}</h3>
+            <h2 className="font-bold text-ink">{t('settings.about')}</h2>
             <p className="mt-1 text-sm text-muted">{t('settings.aboutCopy')}</p>
-            <p className="mt-2 text-xs text-muted/80">
+            <p className="mt-2 text-xs text-muted">
               {t('settings.aboutVersion', { version: APP_VERSION })}
             </p>
           </div>

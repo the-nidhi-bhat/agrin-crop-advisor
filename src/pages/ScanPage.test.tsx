@@ -5,7 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '../hooks/useAuth';
 import { ScanPage } from './ScanPage';
 
-const { mockInvoke, mockUpload, mockGetSession, mockSignInAnonymously, mockOnAuthStateChange } = vi.hoisted(() => ({
+const { mockReserve, mockInvoke, mockUpload, mockGetSession, mockSignInAnonymously, mockOnAuthStateChange } = vi.hoisted(() => ({
+  mockReserve: vi.fn(),
   mockInvoke: vi.fn(),
   mockUpload: vi.fn(),
   mockGetSession: vi.fn(),
@@ -15,6 +16,7 @@ const { mockInvoke, mockUpload, mockGetSession, mockSignInAnonymously, mockOnAut
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
+    rpc: mockReserve,
     functions: { invoke: mockInvoke },
     storage: { from: () => ({ upload: mockUpload }) },
     auth: {
@@ -33,10 +35,6 @@ const diagnosisFixture = {
   confidence: null,
 };
 const advisoryFixture = { advisory: 'No action needed.', weather: null };
-const deliverFixture = {
-  translatedAdvisory: 'ಮುಂದುವರಿಸಿ.',
-  smsStatus: { simulated: true, to: null },
-};
 
 vi.mock('@supabase/supabase-js', () => {
   class MockFunctionsHttpError extends Error {
@@ -113,12 +111,13 @@ async function seedHappyFlow() {
   mockInvoke.mockImplementation(async (path: string) => {
     if (path === 'diagnose') return { data: diagnosisFixture, error: null };
     if (path === 'advisory') return { data: advisoryFixture, error: null };
-    return { data: deliverFixture, error: null };
+    throw new Error('Unexpected endpoint');
   });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockReserve.mockResolvedValue({ data: true, error: null });
   mockUpload.mockResolvedValue({ error: null });
   mockGetSession.mockResolvedValue({ data: { session: null } });
   mockSignInAnonymously.mockResolvedValue({ data: {}, error: null });
@@ -142,31 +141,54 @@ describe('ScanPage — submit validation', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('rejects an invalid optional phone number before upload', async () => {
-    const { container } = render(
-      <MemoryRouter>
-        <AuthProvider>
-          <ScanPage />
-        </AuthProvider>
-      </MemoryRouter>,
-    );
-    await screen.findByRole('heading', { name: 'Scan your crop' });
-    choosePhoto(container);
-    fireEvent.change(screen.getByLabelText('Phone number'), {
-      target: { value: '123' },
-    });
+  it('prevents storage and AI calls when the upload quota is exhausted', async () => {
+    mockReserve.mockResolvedValueOnce({ data: false, error: null });
+    await renderScanPage();
+    choosePhoto(document.body);
     clickScan();
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Enter a valid phone number with 7–15 digits.',
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent('Upload limit reached');
     expect(mockUpload).not.toHaveBeenCalled();
     expect(mockInvoke).not.toHaveBeenCalled();
+  });
+
+  it('requires a valid custom crop and keeps the selected photo when returning to presets', async () => {
+    const { container } = render(<MemoryRouter initialEntries={['/scan?crop=custom']}>
+      <AuthProvider><ScanPage /></AuthProvider>
+    </MemoryRouter>);
+    const input = await screen.findByLabelText('Crop name');
+    choosePhoto(container);
+    const submit = screen.getByRole('button', { name: 'Scan crop' });
+    expect(submit).toBeDisabled();
+    fireEvent.change(input, { target: { value: '!!!' } });
+    expect(submit).toBeDisabled();
+    fireEvent.change(input, { target: { value: 'आम' } });
+    expect(submit).toBeEnabled();
+    fireEvent.click(screen.getByRole('radio', { name: /Cotton/ }));
+    expect(input).not.toBeInTheDocument();
+    expect(submit).toBeEnabled();
+  });
+
+  it('sends the Unicode custom name and a MIME-derived private path', async () => {
+    const { container } = render(<MemoryRouter initialEntries={['/scan?crop=custom']}>
+      <AuthProvider><ScanPage /></AuthProvider>
+    </MemoryRouter>);
+    await seedHappyFlow();
+    fireEvent.change(await screen.findByLabelText('Crop name'), { target: { value: 'मूंगफली' } });
+    expect(screen.queryByLabelText('Phone number')).toBeNull();
+    fireEvent.change(container.querySelector('input[type=file]')!, {
+      target: { files: [new File(['bytes'], 'sample.svg', { type: 'image/jpeg' })] },
+    });
+    clickScan();
+    await screen.findByText("Here's what we found");
+    expect(mockInvoke).toHaveBeenCalledWith('diagnose', {
+      body: { crop: 'मूंगफली', imagePath: expect.stringMatching(/^user-1\/.+\.jpg$/), location: '' },
+    });
+    expect(mockInvoke).toHaveBeenCalledTimes(2);
   });
 });
 
 describe('ScanPage — happy path', () => {
-  it('walks through upload → diagnose → advisory → deliver and shows the result', async () => {
+  it('walks through upload → diagnose → advisory and shows the result', async () => {
     const { container } = render(
       <MemoryRouter>
         <AuthProvider>
@@ -178,7 +200,7 @@ describe('ScanPage — happy path', () => {
     await seedHappyFlow();
 
     choosePhoto(container);
-    const readyBar = container.querySelector('.sticky p');
+    const readyBar = container.querySelector('.scan-submit p');
     expect(readyBar?.textContent).toContain('Ready to scan');
     expect(readyBar?.textContent).toContain('Tomato');
     expect(readyBar?.textContent).toContain('leaf.png');
@@ -198,18 +220,14 @@ describe('ScanPage — happy path', () => {
     expect(mockInvoke).toHaveBeenNthCalledWith(
       1,
       'diagnose',
-      expect.objectContaining({ body: expect.objectContaining({ imageUrl: expect.stringMatching(/^user-1\//), crop: 'Tomato' }) }),
+      expect.objectContaining({ body: expect.objectContaining({ imagePath: expect.stringMatching(/^user-1\//), crop: 'Tomato' }) }),
     );
     expect(mockInvoke).toHaveBeenNthCalledWith(
       2,
       'advisory',
       expect.objectContaining({ body: expect.objectContaining({ diagnosisId: 'd1' }) }),
     );
-    expect(mockInvoke).toHaveBeenNthCalledWith(
-      3,
-      'deliver',
-      expect.objectContaining({ body: expect.objectContaining({ diagnosisId: 'd1' }) }),
-    );
+    expect(mockInvoke).toHaveBeenCalledTimes(2);
   });
 
   it('resets back to a clean form from Scan another crop', async () => {
@@ -252,7 +270,7 @@ describe('ScanPage — failure and retry', () => {
       if (calls === 1) throw httpError('resource-exhausted');
       if (calls === 2) return { data: diagnosisFixture, error: null };
       if (calls === 3) return { data: advisoryFixture, error: null };
-      return { data: deliverFixture, error: null };
+      throw new Error('Unexpected endpoint');
     });
 
     choosePhoto(container);
@@ -300,14 +318,13 @@ describe('ScanPage — slow analysis and stale requests', () => {
     );
     await screen.findByRole('heading', { name: 'Scan your crop' });
     await seedHappyFlow();
-    let resolveDeliver: ((value: unknown) => void) | undefined;
+    let resolveAdvisory: ((value: unknown) => void) | undefined;
     const gate = new Promise<unknown>((resolve) => {
-      resolveDeliver = resolve;
+      resolveAdvisory = resolve;
     });
     mockInvoke.mockImplementation(async (path: string) => {
       if (path === 'diagnose') return { data: diagnosisFixture, error: null };
-      if (path === 'advisory') return { data: advisoryFixture, error: null };
-      return { data: gate, error: null };
+      return { data: await gate, error: null };
     });
 
     vi.useFakeTimers();
@@ -323,7 +340,7 @@ describe('ScanPage — slow analysis and stale requests', () => {
     expect(screen.getByRole('status')).toHaveTextContent('taking longer than expected');
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
 
-    resolveDeliver?.(deliverFixture);
+    resolveAdvisory?.(advisoryFixture);
     await act(async () => {});
   });
 
@@ -337,14 +354,13 @@ describe('ScanPage — slow analysis and stale requests', () => {
     );
     await screen.findByRole('heading', { name: 'Scan your crop' });
     await seedHappyFlow();
-    let resolveDeliver: ((value: unknown) => void) | undefined;
+    let resolveAdvisory: ((value: unknown) => void) | undefined;
     const gate = new Promise<unknown>((resolve) => {
-      resolveDeliver = resolve;
+      resolveAdvisory = resolve;
     });
     mockInvoke.mockImplementation(async (path: string) => {
       if (path === 'diagnose') return { data: diagnosisFixture, error: null };
-      if (path === 'advisory') return { data: advisoryFixture, error: null };
-      return { data: gate, error: null };
+      return { data: await gate, error: null };
     });
 
     vi.useFakeTimers();
@@ -358,7 +374,7 @@ describe('ScanPage — slow analysis and stale requests', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(screen.getByRole('button', { name: 'Scan crop' })).toBeInTheDocument();
 
-    resolveDeliver?.(deliverFixture);
+    resolveAdvisory?.(advisoryFixture);
     await act(async () => {});
     expect(
       screen.queryByRole('heading', { level: 1, name: "Here's what we found" }),

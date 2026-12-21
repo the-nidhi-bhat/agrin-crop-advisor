@@ -1,4 +1,6 @@
+import { imageExtension, rasterAccept } from '../../lib/images';
 import { Camera, ImagePlus } from 'lucide-react';
+import { useLanguage } from '../../hooks/useLanguage';
 import { useRef } from 'react';
 import { useT } from '../../lib/strings';
 
@@ -12,7 +14,7 @@ interface UploadZoneProps {
 }
 
 function validateImage(file: File, t: ReturnType<typeof useT>): string | null {
-  if (!file.type.startsWith('image/')) {
+  if (!file.size || !imageExtension(file.type)) {
     return t('upload.notImage');
   }
   if (file.size > MAX_IMAGE_BYTES) {
@@ -23,6 +25,8 @@ function validateImage(file: File, t: ReturnType<typeof useT>): string | null {
 
 export function UploadZone({ preview, onChange, onError, label }: UploadZoneProps) {
   const t = useT();
+  const hi = useLanguage().language.id === 'hi';
+  const camera = useRef<HTMLInputElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   const handleFile = (file: File | undefined) => {
@@ -37,10 +41,15 @@ export function UploadZone({ preview, onChange, onError, label }: UploadZoneProp
   };
 
   return (
-    <div>
+    <div className="capture">
       <button
         type="button"
         onClick={() => inputRef.current?.click()}
+        onDragOver={event => event.preventDefault()}
+        onDrop={event => {
+          event.preventDefault();
+          handleFile(event.dataTransfer.files[0]);
+        }}
         aria-label={preview ? t('upload.changePhoto') : t('upload.choosePhoto')}
         className={`relative flex w-full flex-col items-center justify-center gap-2 overflow-hidden rounded-card border-2 border-dashed bg-sunken/60 text-muted transition-colors duration-150 ${
           preview ? 'aspect-[4/3] border-line' : 'aspect-[4/3] hover:bg-sunken'
@@ -51,7 +60,7 @@ export function UploadZone({ preview, onChange, onError, label }: UploadZoneProp
             <img
               src={preview}
               alt={t('upload.previewAlt')}
-              className="themed-photo absolute inset-0 h-full w-full object-cover"
+              className="themed-photo absolute inset-0 h-full w-full object-contain"
             />
             <span className="absolute bottom-3 right-3 inline-flex items-center gap-1.5 rounded-full bg-surface/95 px-3 py-1.5 text-xs font-semibold text-ink shadow-raise">
               <ImagePlus size={14} aria-hidden />
@@ -71,11 +80,20 @@ export function UploadZone({ preview, onChange, onError, label }: UploadZoneProp
         )}
       </button>
 
+      <button type="button" className="camera-action" onClick={() => camera.current?.click()}>
+        <Camera aria-hidden size={18} />{hi ? 'कैमरा खोलें' : 'Open camera'}
+      </button>
+      <input ref={camera} type="file" accept={rasterAccept} capture="environment" hidden
+        aria-label={hi ? 'कैमरा' : 'Camera'}
+        onChange={event => {
+          handleFile(event.target.files?.[0]);
+          event.currentTarget.value = '';
+        }} />
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
-        className="sr-only"
+        accept={rasterAccept}
+        hidden aria-label={t('upload.choosePhoto')}
         onChange={(e) => {
           handleFile(e.target.files?.[0]);
           e.currentTarget.value = '';

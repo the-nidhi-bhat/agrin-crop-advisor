@@ -2,6 +2,7 @@ import { createContext, useContext } from 'react';
 import type { User } from '@supabase/supabase-js';
 
 export interface AuthResult {
+  confirmationRequired?: boolean;
   error: string | null;
 }
 
@@ -11,6 +12,7 @@ export interface AuthContextType {
   pendingRecovery: boolean;
   signIn: (email: string, password: string) => Promise<AuthResult>;
   signUp: (email: string, password: string, name?: string) => Promise<AuthResult>;
+  signOutFailed?: boolean;
   signOut: () => Promise<void>;
   requestPasswordReset: (email: string) => Promise<AuthResult>;
   updatePassword: (password: string) => Promise<AuthResult>;

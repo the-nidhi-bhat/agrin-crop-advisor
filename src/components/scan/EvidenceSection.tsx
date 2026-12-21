@@ -35,10 +35,10 @@ export function EvidenceSection({
         </>
       )}
       {points.length === 1 && (
-        <p className="mt-3 leading-relaxed text-ink/80">{points[0]}</p>
+        <p lang="en" className="mt-3 leading-relaxed text-ink/80">{points[0]}</p>
       )}
       {points.length > 1 && (
-        <ul className="mt-3 list-disc space-y-2 pl-5 marker:text-primary">
+        <ul lang="en" className="mt-3 list-disc space-y-2 pl-5 marker:text-primary">
           {points.map((point, index) => (
             <li key={index} className="leading-relaxed text-ink/80">
               {point}
