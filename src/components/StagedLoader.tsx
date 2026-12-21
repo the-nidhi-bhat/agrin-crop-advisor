@@ -17,7 +17,6 @@ const steps: StringKey[] = [
   'loader.step1',
   'loader.step2',
   'loader.step3',
-  'loader.step4',
 ];
 
 export function StagedLoader({ crop, preview, currentStep, isSlow, onTryAgain }: StagedLoaderProps) {

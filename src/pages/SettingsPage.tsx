@@ -1,4 +1,4 @@
-import { ListChecks, LogOut, MessageSquareText, Moon, ScanLine, ShieldCheck, Speaker, Sparkles, Sun } from 'lucide-react';
+import { ListChecks, LogOut, Moon, ScanLine, ShieldCheck, Speaker, Sparkles, Sun } from 'lucide-react';
 import { LanguageSelector } from '../components/settings/LanguageSelector';
 import { Badge } from '../components/ui/Badge';
 import { Button } from '../components/ui/Button';
@@ -66,10 +66,6 @@ export function SettingsPage() {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <dt className="text-muted">{t('settings.diagnosisRuns')}</dt>
             <dd className="font-semibold text-ink">{t('settings.rateLimited')}</dd>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <dt className="text-muted">{t('settings.smsDelivery')}</dt>
-            <dd className="font-semibold text-ink">{t('settings.currentlySimulated')}</dd>
           </div>
         </dl>
         <Button
@@ -153,15 +149,6 @@ export function SettingsPage() {
         <p className="mt-3 text-xs text-muted">{t('settings.presentationHint')}</p>
       </Card>
 
-      <Card>
-        <div className="flex items-start gap-3">
-          <MessageSquareText size={18} aria-hidden className="mt-0.5 shrink-0 text-primary" />
-          <div>
-            <h2 className="font-bold text-ink">{t('settings.notifications')}</h2>
-            <p className="mt-1 text-sm text-muted">{t('settings.notificationsCopy')}</p>
-          </div>
-        </div>
-      </Card>
 
       <Card>
         <div className="flex items-start gap-3">

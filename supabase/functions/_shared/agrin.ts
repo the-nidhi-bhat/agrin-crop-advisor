@@ -1,9 +1,16 @@
-// Shared helpers for AgriN Edge Functions (diagnose / advisory / deliver).
+// Shared helpers for AgriN Edge Functions.
 // Ported from docs/migration-design.md §7-§8 and the Firebase Cloud Functions.
 
 import { createClient } from "@supabase/supabase-js";
 import { GoogleGenerativeAI } from "@google/generative-ai";
 import fileType from "file-type";
+import { RequestPayloadError, readJsonObject } from "./request.ts";
+import {
+  isAllowedImageMime,
+  isOwnedImagePath,
+  parseDiagnosisJson as parseDiagnosisResponse,
+  type DiagnosisResult,
+} from "./validation.ts";
 
 // Free-tier quota is capped per model and cycles through the day. Probe each
 // before relying on it: gemini-3.5-flash returned 429 (2026-09-25); the legacy
@@ -14,7 +21,7 @@ const GEMINI_TIMEOUT_MS = 45_000; // bound each attempt so a hung call returns a
 // A hang is retried once, but only once: 2 x 45s + 0.7s backoff ~= 91s, inside the
 // 150s Free-plan edge wall clock / idle timeout.
 const GEMINI_TIMEOUT_ATTEMPTS = 2;
-
+const MAX_REQUEST_BODY_BYTES = 16 * 1024;
 export class ApiError extends Error {
   constructor(
     public code: string,
@@ -28,6 +35,8 @@ export class ApiError extends Error {
 const HTTP_STATUS: Record<string, number> = {
   unauthenticated: 401,
   "invalid-argument": 400,
+  "unsupported-media-type": 415,
+  "payload-too-large": 413,
   "permission-denied": 403,
   "not-found": 404,
   "failed-precondition": 409,
@@ -49,7 +58,7 @@ export interface AuthCtx {
 // The uid always comes from the verified token, never from the request body.
 export async function authFromRequest(req: Request): Promise<AuthCtx> {
   const authz = req.headers.get("Authorization") ?? "";
-  const token = authz.replace(/^Bearer\s+/i, "").trim();
+  const token = /^Bearer\s+(\S+)$/i.exec(authz)?.[1];
   if (!token) {
     throw httpError("unauthenticated", "The function must be called while authenticated.");
   }
@@ -107,7 +116,7 @@ export async function rateLimit(token: string, endpoint: string, max: number) {
     p_max_check: max,
   });
   if (error) {
-    throw httpError("internal", `Rate limiting unavailable: ${error.message}`);
+    throw httpError("internal", "Rate limiting is temporarily unavailable.");
   }
   const row = Array.isArray(data) ? data[0] : data;
   if (!row || !row.ok) {
@@ -128,12 +137,12 @@ export async function loadOwnDiagnosis(uid: string, diagnosisId: string) {
   }
   const { data, error } = await serviceClient()
     .from("diagnoses")
-    .select("*")
+    .select("id, crop, disease, location, advisory_text")
     .eq("id", diagnosisId)
     .eq("user_id", uid)
     .limit(1);
   if (error) {
-    throw httpError("internal", `Failed to load diagnosis: ${error.message}`);
+    throw httpError("internal", "Failed to load diagnosis.");
   }
   if (!data || data.length === 0) {
     throw httpError("not-found", "Diagnosis not found.");
@@ -145,12 +154,14 @@ export async function loadOwnDiagnosis(uid: string, diagnosisId: string) {
 // imagePath is storage-relative (`{uid}/{uuid}.{ext}` inside the 'uploads'
 // bucket, design §5-§6) — the same string the browser uploads and passes in.
 export async function downloadAndVerify(token: string, uid: string, imagePath: string) {
-  // Ownership guard: path must live under the verified uid's folder.
   if (!imagePath.startsWith(`${uid}/`)) {
     throw httpError(
       "permission-denied",
       "The imageUrl does not belong to the authenticated user.",
     );
+  }
+  if (!isOwnedImagePath(uid, imagePath)) {
+    throw httpError("invalid-argument", "Invalid image path.");
   }
 
   const { data, error } = await userClient(token)
@@ -169,7 +180,7 @@ export async function downloadAndVerify(token: string, uid: string, imagePath: s
   }
 
   const typeInfo = await fileType.fromBuffer(bytes);
-  if (!typeInfo || !typeInfo.mime.startsWith("image/")) {
+  if (!typeInfo || !isAllowedImageMime(typeInfo.mime)) {
     throw httpError(
       "invalid-argument",
       "The uploaded file has an invalid signature or is not an image.",
@@ -188,7 +199,7 @@ export function bytesToBase64(bytes: Uint8Array): string {
   return btoa(binary);
 }
 
-// Gemini helper with retry on transient 503/429 (design §12: "high demand").
+// Gemini helper with retry on transient 503 (design §12: "high demand").
 // Prompts are built by each function; this only transports and validates.
 export async function callGemini(
   prompt: string,
@@ -201,7 +212,10 @@ export async function callGemini(
 
   const genAI = new GoogleGenerativeAI(apiKey);
   const model = genAI.getGenerativeModel(
-    { model: GEMINI_MODEL },
+    {
+      model: GEMINI_MODEL,
+      generationConfig: { maxOutputTokens: 2_048, temperature: 0.2 },
+    },
     { timeout: GEMINI_TIMEOUT_MS },
   );
 
@@ -236,6 +250,7 @@ export async function callGemini(
         }),
       );
       lastError = err;
+      if (status === 429) break;
       // Timeouts ARE intermittent in production (a fresh request usually
       // succeeds), so allow one more attempt -- capped separately so 3 x 45s
       // cannot overrun the wall clock.
@@ -282,36 +297,12 @@ function isTransient(err: unknown): boolean {
   return /503|429|500|overloaded|high demand|resource_exhausted|unavailable/i.test(msg);
 }
 
-// Parse the Gemini JSON result and validate every field. Confidence is only
-// accepted from the model — never synthesized by us.
-export function parseDiagnosisJson(raw: string): {
-  disease: string;
-  symptoms: string;
-  advisory: string;
-  confidence: string | null;
-} {
-  const cleaned = raw
-    .replace(/```json/gi, "")
-    .replace(/```/gi, "")
-    .trim();
-  let obj: any;
+export function parseDiagnosisJson(raw: string): DiagnosisResult {
   try {
-    obj = JSON.parse(cleaned);
+    return parseDiagnosisResponse(raw);
   } catch {
-    throw httpError("internal", "The AI returned invalid JSON.");
+    throw httpError("internal", "The AI returned an invalid diagnosis response.");
   }
-
-  const disease = typeof obj.disease === "string" ? obj.disease.trim() : "";
-  const symptoms = typeof obj.symptoms === "string" ? obj.symptoms.trim() : "";
-  const advisory = typeof obj.advisory === "string" ? obj.advisory.trim() : "";
-  if (!disease || !symptoms || !advisory) {
-    throw httpError("internal", "The AI response was missing required fields.");
-  }
-
-  const confidence = ["High", "Medium", "Low"].find(
-    (level) => String(obj.confidence ?? "").toLowerCase() === level.toLowerCase(),
-  );
-  return { disease, symptoms, advisory, confidence: confidence ?? null };
 }
 
 // CORS + response helpers. Matches the httpsCallable error shape `{ code, message }`
@@ -320,6 +311,8 @@ export const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Cache-Control": "no-store",
+  "X-Content-Type-Options": "nosniff",
 };
 
 export function corsResponse(): Response {
@@ -337,17 +330,23 @@ export function fail(err: unknown): Response {
       { status: err.status, headers: CORS_HEADERS },
     );
   }
-  const message = err instanceof Error ? err.message : "An unknown error occurred.";
+  console.error(JSON.stringify({
+    ev: "api_unhandled",
+    errorType: err instanceof Error ? err.name : typeof err,
+  }));
   return Response.json(
-    { error: { code: "internal", message } },
+    { error: { code: "internal", message: "An unexpected error occurred." } },
     { status: 500, headers: CORS_HEADERS },
   );
 }
 
-export async function readJson(req: Request): Promise<any> {
+export async function readJson(req: Request): Promise<Record<string, unknown>> {
   try {
-    return await req.json();
-  } catch {
+    return await readJsonObject(req, MAX_REQUEST_BODY_BYTES);
+  } catch (error) {
+    if (error instanceof RequestPayloadError) {
+      throw httpError(error.code, error.message);
+    }
     throw httpError("invalid-argument", "Request body must be valid JSON.");
   }
 }

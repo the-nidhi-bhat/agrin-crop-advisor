@@ -22,11 +22,11 @@ function RouteFallback() {
 }
 
 function RequireSignedIn() {
-  const { user, signedOut } = useAuth();
-  if (signedOut && !user) {
+  const { user } = useAuth();
+  if (!user) {
     return <SignedOutGate />;
   }
-  return <Outlet />;
+  return <Outlet key={user.id} />;
 }
 
 function App() {

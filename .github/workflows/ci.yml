@@ -22,3 +22,29 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm audit --omit=dev
+
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: npm ci
+      - run: |
+          for fn in diagnose advisory translate deliver; do
+            deno check --config supabase/functions/$fn/deno.json supabase/functions/$fn/index.ts
+          done
+          deno test --config supabase/functions/diagnose/deno.json --allow-env supabase/functions/_shared/agrin_test.ts
+      - name: Verify isolated database and Storage
+        run: |
+          npx supabase start -x studio,analytics,vector,imgproxy,realtime,postgres-meta,mailpit,edge-runtime,pooler > "$RUNNER_TEMP/stack.log" 2>&1 || { echo "Local stack startup failed"; exit 1; }
+          npx supabase test db
+          export VITE_SUPABASE_URL=http://127.0.0.1:54321
+          export VITE_SUPABASE_ANON_KEY="$(npx supabase status -o json | jq -r .ANON_KEY)"
+          node tools/storage.integration.mjs

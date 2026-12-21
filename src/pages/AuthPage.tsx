@@ -133,6 +133,8 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
         const result = await signUp(trimmedEmail, password, name);
         if (result.error) {
           setFormError(result.error);
+        } else if (result.confirmationRequired) {
+          setNotice('auth.confirmEmail');
         } else {
           navigate('/');
         }
@@ -202,7 +204,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
                   : t('auth.subtitleSignin')}
           </p>
 
-          {user && !isRecovery ? (
+          {user && !user.is_anonymous && !isRecovery ? (
             <div className="mt-8 rounded-card border border-line bg-surface p-6">
               <p className="text-sm text-muted">{t('auth.signedInAs')}</p>
               <p className="mt-1 truncate font-semibold text-ink">{user.email ?? t('auth.anonUser')}</p>

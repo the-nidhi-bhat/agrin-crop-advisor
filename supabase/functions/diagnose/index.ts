@@ -17,6 +17,12 @@ import {
   readJson,
   serviceClient,
 } from "../_shared/agrin.ts";
+import {
+  isOwnedImagePath,
+  sanitizeCropName,
+  sanitizeLocation,
+} from "../_shared/validation.ts";
+import { buildDiagnosisPrompt } from "../_shared/prompts.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return corsResponse();
@@ -27,36 +33,27 @@ Deno.serve(async (req) => {
 
     // Frontend sends imageUrl; schema names it image_path. Accept both.
     const imagePath = typeof body.imagePath === "string" ? body.imagePath : body.imageUrl;
-    if (!imagePath || typeof imagePath !== "string") {
+    if (typeof imagePath !== "string" || !imagePath) {
       throw httpError("invalid-argument", "Missing or invalid imageUrl.");
     }
-    // Ownership guard before any expensive work (ported IDOR check).
     if (!imagePath.startsWith(`${uid}/`)) {
       throw httpError(
         "permission-denied",
         "The imageUrl does not belong to the authenticated user.",
       );
     }
+    if (!isOwnedImagePath(uid, imagePath)) {
+      throw httpError("invalid-argument", "Invalid image path.");
+    }
 
-    // Sanitize crop to prevent prompt injection (mirrors location handling).
-    const crop = (
-      typeof body.crop === "string"
-        ? body.crop
-        : typeof body.cropType === "string"
-        ? body.cropType
-        : ""
-    )
-      .replace(/[^a-zA-Z0-9, -]/g, "")
-      .trim()
-      .substring(0, 50);
-    if (!crop) throw httpError("invalid-argument", "Missing or invalid crop.");
-
-    // Sanitize location input to prevent prompt injection (unchanged from Firebase).
-    const safeLocation = typeof body.location === "string"
-      ? body.location.replace(/[^a-zA-Z0-9, -]/g, "").substring(0, 50)
-      : "Unknown";
-
-    const phoneNumber = typeof body.phoneNumber === "string" ? body.phoneNumber : null;
+    const cropInput = typeof body.crop === "string" ? body.crop : body.cropType;
+    const crop = sanitizeCropName(cropInput);
+    if (!crop) throw httpError("invalid-argument", "Missing or invalid crop name.");
+    const rawLocation = body.location;
+    const safeLocation = rawLocation === undefined || rawLocation === null || rawLocation === ""
+      ? "Unknown"
+      : sanitizeLocation(rawLocation);
+    if (!safeLocation) throw httpError("invalid-argument", "Invalid location.");
 
     // Rate limiting (5/hr) — transactional, server-side (design §8).
     await rateLimit(token, "diagnose", 5);
@@ -76,38 +73,19 @@ Deno.serve(async (req) => {
       .select("id")
       .single();
     if (insertError || !inserted) {
-      if (insertError) console.error("AgriN diagnosis insert failed:", insertError);
       throw httpError("internal", "Failed to record the diagnosis attempt.");
     }
     const diagnosisId = inserted.id;
-
-    // Persist phone on the profile (fixes the Firebase deliver bug: it read
-    // a phone number that was never written to the diagnosis doc).
-    await db
-      .from("profiles")
-      .update({ phone: phoneNumber, updated_at: new Date().toISOString() })
-      .eq("id", uid);
 
     try {
       // Storage retrieval + re-verification (magic bytes + size) — belt and braces.
       const { bytes, mime } = await downloadAndVerify(token, uid, imagePath);
 
-      // Gemini vision (key stays server-side, never in the browser).
-      const prompt = `You are an expert agronomist.
-Analyze this image of a ${crop} leaf from a farmer located in ${safeLocation || "an unknown location"}.
-Respond strictly in JSON format with no markdown wrappers or extra text.
-The JSON must have this exact structure:
-{
-  "disease": "Name of the disease (or 'Healthy' or 'Unrecognized')",
-  "symptoms": "1-2 short sentences describing the visible symptoms.",
-  "advisory": "3 clear, actionable treatment steps.",
-  "confidence": "High, Medium, or Low"
-}`;
-
+      const prompt = buildDiagnosisPrompt(crop, safeLocation);
       const raw = await callGemini(prompt, { mime, base64: bytesToBase64(bytes) });
       const result = parseDiagnosisJson(raw);
 
-      await db
+      const { data: updated, error: updateError } = await db
         .from("diagnoses")
         .update({
           status: "success",
@@ -117,7 +95,13 @@ The JSON must have this exact structure:
           confidence: result.confidence,
           updated_at: new Date().toISOString(),
         })
-        .eq("id", diagnosisId);
+        .eq("id", diagnosisId)
+        .eq("user_id", uid)
+        .select("id")
+        .maybeSingle();
+      if (updateError || !updated) {
+        throw httpError("internal", "Failed to save the diagnosis result.");
+      }
 
       return ok({
         id: diagnosisId,
@@ -127,14 +111,13 @@ The JSON must have this exact structure:
         confidence: result.confidence,
       });
     } catch (err) {
-      // Mark attempt as failed, then forward the error to the client.
-      try {
-        await db
-          .from("diagnoses")
-          .update({ status: "failed", updated_at: new Date().toISOString() })
-          .eq("id", diagnosisId);
-      } catch {
-        // ignore — the original error is the one worth reporting
+      const { error: failureUpdateError } = await db
+        .from("diagnoses")
+        .update({ status: "failed", updated_at: new Date().toISOString() })
+        .eq("id", diagnosisId)
+        .eq("user_id", uid);
+      if (failureUpdateError) {
+        console.error(JSON.stringify({ ev: "diagnosis_failure_status_update_failed" }));
       }
       throw err;
     }

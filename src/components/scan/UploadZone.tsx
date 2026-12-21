@@ -1,3 +1,4 @@
+import { imageExtension, rasterAccept } from '../../lib/images';
 import { Camera, ImagePlus } from 'lucide-react';
 import { useLanguage } from '../../hooks/useLanguage';
 import { useRef } from 'react';
@@ -13,7 +14,7 @@ interface UploadZoneProps {
 }
 
 function validateImage(file: File, t: ReturnType<typeof useT>): string | null {
-  if (!file.size || !file.type.startsWith('image/')) {
+  if (!file.size || !imageExtension(file.type)) {
     return t('upload.notImage');
   }
   if (file.size > MAX_IMAGE_BYTES) {
@@ -82,7 +83,7 @@ export function UploadZone({ preview, onChange, onError, label }: UploadZoneProp
       <button type="button" className="camera-action" onClick={() => camera.current?.click()}>
         <Camera aria-hidden size={18} />{hi ? 'कैमरा खोलें' : 'Open camera'}
       </button>
-      <input ref={camera} type="file" accept="image/*" capture="environment" hidden
+      <input ref={camera} type="file" accept={rasterAccept} capture="environment" hidden
         aria-label={hi ? 'कैमरा' : 'Camera'}
         onChange={event => {
           handleFile(event.target.files?.[0]);
@@ -91,7 +92,7 @@ export function UploadZone({ preview, onChange, onError, label }: UploadZoneProp
       <input
         ref={inputRef}
         type="file"
-        accept="image/*"
+        accept={rasterAccept}
         hidden aria-label={t('upload.choosePhoto')}
         onChange={(e) => {
           handleFile(e.target.files?.[0]);

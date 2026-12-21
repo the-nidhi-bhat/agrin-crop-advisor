@@ -1,3 +1,5 @@
+import { sanitizeCropName, sanitizeLocation } from '../../supabase/functions/_shared/validation';
+import { imageExtension } from '../lib/images';
 import { useLocation } from 'react-router-dom';
 import { cropLabel } from '../lib/cropLabel';
 import { useLanguage } from '../hooks/useLanguage';
@@ -30,10 +32,6 @@ interface DiagnosisResult {
 interface AdvisoryResult {
   advisory: string;
   weather: null;
-}
-interface DeliverResult {
-  translatedAdvisory: string;
-  smsStatus: { simulated: boolean; to?: string | null } | null;
 }
 
 // ponytail: 45s heuristic only drives the visible "taking longer than expected"
@@ -82,10 +80,9 @@ export function ScanPage() {
   const [custom, setCustom] = useState(new URLSearchParams(search).get('crop') === 'custom');
   const [name, setName] = useState('');
   const hi = language.id === 'hi';
-  const crop = custom ? name.trim() : preset;
-  const validCrop = !custom || (/^[A-Za-z0-9, -]{1,50}$/.test(crop) && /[A-Za-z]/.test(crop));
+  const crop = custom ? sanitizeCropName(name) ?? '' : preset;
+  const validCrop = Boolean(crop);
   const [location, setLocation] = useState('');
-  const [phone, setPhone] = useState('');
   const [phase, setPhase] = useState<Phase>('form');
   const [step, setStep] = useState(0);
   const [isSlow, setIsSlow] = useState(false);
@@ -162,14 +159,16 @@ export function ScanPage() {
       setError(t('scan.errConnecting'));
       return;
     }
-    if (phone.trim()) {
-      const digits = phone.replace(/\D/g, '');
-      if (!/^[+\d][\d\s\-().]{6,24}$/.test(phone.trim()) || digits.length < 7 || digits.length > 15) {
-        setError(t('scan.phoneInvalid'));
-        return;
-      }
+    const place = location.trim() ? sanitizeLocation(location) : '';
+    if (place === null) {
+      setError(hi ? 'स्थान का नाम 80 अक्षरों तक लिखें।' : 'Enter a place name of up to 80 characters.');
+      return;
     }
-
+    const ext = imageExtension(file.type);
+    if (!ext) {
+      setError(t('upload.notImage'));
+      return;
+    }
     submitting.current = true;
     setError(null);
     setIsSlow(false);
@@ -181,9 +180,18 @@ export function ScanPage() {
 
     try {
       const fileId = crypto.randomUUID();
-      const ext = file.name.split('.').pop() || 'jpg';
       const storagePath = `${user.id}/${fileId}.${ext}`;
 
+      const { data: reserved, error: reservationError } = await supabase.rpc('reserve_upload', {
+        p_path: storagePath,
+      });
+      if (runId.current !== currentRun) return;
+      if (reservationError || reserved !== true) {
+        if (slowTimer.current) window.clearTimeout(slowTimer.current);
+        setError(reservationError ? t('scan.errUnavailable') : t('scan.uploadQuota'));
+        setPhase('form');
+        return;
+      }
       const { error: uploadError } = await supabase.storage
         .from('uploads')
         .upload(storagePath, file, { contentType: file.type || 'image/jpeg' });
@@ -192,34 +200,25 @@ export function ScanPage() {
       setStep(1);
 
       const diagnosis = await invoke<DiagnosisResult>('diagnose', {
-        imageUrl: storagePath,
+        imagePath: storagePath,
         crop,
-        location,
-        phoneNumber: phone,
+        location: place,
       });
       if (runId.current !== currentRun) return;
       setStep(2);
 
       const advisory = await invoke<AdvisoryResult>('advisory', { diagnosisId: diagnosis.id });
       if (runId.current !== currentRun) return;
-      setStep(3);
-
-      const deliver = await invoke<DeliverResult>('deliver', { diagnosisId: diagnosis.id });
-      if (runId.current !== currentRun) return;
-
       if (slowTimer.current) window.clearTimeout(slowTimer.current);
       setResult({
         ...diagnosis,
         advisory: advisory.advisory,
         weather: advisory.weather,
-        translatedAdvisory: deliver.translatedAdvisory,
-        smsStatus: deliver.smsStatus,
       } satisfies ScanResultData);
       setPhase('result');
     } catch (err) {
-      if (slowTimer.current) window.clearTimeout(slowTimer.current);
       if (runId.current !== currentRun) return;
-      console.error('Scan failed', err);
+      if (slowTimer.current) window.clearTimeout(slowTimer.current);
       const message = await friendlyMessage(err);
       if (runId.current !== currentRun) return;
       setError(message);
@@ -275,13 +274,13 @@ export function ScanPage() {
                 {custom ? (hi ? 'सूची से चुनें' : 'Use a preset') : (hi ? 'अन्य फ़सल का नाम लिखें' : 'Enter another crop')}
               </button>
               {custom && (
-                <Field htmlFor="crop-name" label={hi ? 'फ़सल का नाम (अंग्रेज़ी में)' : 'Crop name in English'}>
-                  <input id="crop-name" className={controlClass} value={name} maxLength={50}
+                <Field htmlFor="crop-name" label={hi ? 'फ़सल का नाम' : 'Crop name'}>
+                  <input id="crop-name" className={controlClass} value={name} maxLength={80}
                     onChange={event => setName(event.target.value)} aria-describedby="crop-format"
                     aria-invalid={Boolean(name) && !validCrop} />
                   <p id="crop-format" className={name && !validCrop ? 'text-danger' : 'text-muted'}>
-                    {hi ? 'अंग्रेज़ी अक्षरों में लिखें, जैसे Mango। हर फ़सल की पहचान संभव नहीं है।' :
-                      'Use English letters, for example Mango. The model may not recognize every crop.'}
+                    {hi ? '80 अक्षरों तक लिखें, जैसे आम। हर फ़सल की पहचान संभव नहीं है।' :
+                      'Up to 80 characters, for example Mango. The model may not recognize every crop.'}
                   </p>
                 </Field>
               )}
@@ -310,28 +309,12 @@ export function ScanPage() {
                 hint={t('scan.locationHint')}
               >
                 <input
-                  id="scan-location"
+                  id="scan-location" maxLength={80}
                   type="text"
                   autoComplete="address-level1"
                   placeholder={t('scan.locationPlaceholder')}
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  className={controlClass}
-                />
-              </Field>
-              <Field
-                label={t('scan.phone')}
-                htmlFor="scan-phone"
-                hint={t('scan.phoneHint')}
-              >
-                <input
-                  id="scan-phone"
-                  type="tel"
-                  autoComplete="tel"
-                  inputMode="tel"
-                  placeholder={t('scan.phonePlaceholder')}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value)}
                   className={controlClass}
                 />
               </Field>

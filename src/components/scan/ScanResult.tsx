@@ -4,8 +4,6 @@ import {
   ArrowLeft,
   Camera,
   Info,
-  MessageSquareText,
-  PhoneCall,
   Sprout,
   Volume2,
   VolumeX,
@@ -35,8 +33,6 @@ export interface ScanResultData {
   advisory: string;
   confidence: string | null;
   weather: null;
-  translatedAdvisory: string;
-  smsStatus: { simulated: boolean; to?: string | null } | null;
 }
 
 interface ScanResultProps {
@@ -148,11 +144,6 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
     if (translateError) void chooseGuidanceLanguage(translateError.language);
   };
 
-  const smsTo =
-    result.smsStatus?.to && result.smsStatus.to !== 'Unknown'
-      ? result.smsStatus.to
-      : null;
-
   const guidanceCard = (
     <div className="advice-body">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -247,27 +238,6 @@ export function ScanResult({ result, crop, imageUrl, onReset }: ScanResultProps)
 
   const tail = (
     <>
-      {/* SMS status — honestly labeled */}
-      {result.smsStatus && (
-        <div
-          role="status"
-          className="flex items-start gap-3 rounded-control border border-accent/40 bg-accent-soft p-4 text-sm"
-        >
-          {result.smsStatus.simulated ? (
-            <MessageSquareText size={18} className="mt-0.5 shrink-0 text-accent-deep" aria-hidden />
-          ) : (
-            <PhoneCall size={18} className="mt-0.5 shrink-0 text-accent-deep" aria-hidden />
-          )}
-          <p className="leading-relaxed text-accent-deep">
-            {result.smsStatus.simulated
-              ? t('result.smsSimulated', {
-                  to: smsTo || t('result.yourPhoneNumber'),
-                })
-              : t('result.smsSent', { to: smsTo || t('result.yourPhoneNumber') })}
-          </p>
-        </div>
-      )}
-
       {/* Trust / advisory boundary */}
       <div className="flex items-start gap-3 rounded-control border border-line bg-sunken/60 p-4 text-sm text-muted">
         <Info size={18} className="mt-0.5 shrink-0 text-primary" aria-hidden />
