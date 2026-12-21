@@ -13,7 +13,7 @@ import { useT } from '../lib/strings';
 const APP_VERSION = '0.6.0';
 
 export function SettingsPage() {
-  const { user, signOut } = useAuth();
+  const { user, signOut, signOutFailed } = useAuth();
   const { language, setLanguage } = useLanguage();
   const { theme, setTheme } = useTheme();
   const { presentation, setPresentation } = usePresentation();
@@ -77,6 +77,7 @@ export function SettingsPage() {
           <LogOut size={16} aria-hidden />
           {t('settings.signOut')}
         </Button>
+        {signOutFailed && <p role="alert" className="mt-3 text-danger">{t('auth.signOutFailed')}</p>}
       </Card>
 
       <Card>

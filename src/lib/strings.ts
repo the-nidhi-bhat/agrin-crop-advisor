@@ -204,6 +204,7 @@ const en = {
   'auth.errEmailEmpty': 'Enter your email address.',
   'auth.errEmailInvalid': 'That doesn’t look like a valid email address.',
   'auth.passwordUpdated': 'Your password has been updated. Sign in with your new password.',
+  'auth.signOutFailed': 'You are still signed in. Check your connection and try again.',
   'auth.confirmEmail': 'Check your email to confirm your account before signing in.',
   'auth.forgotSent':
     'If an account exists for that email, a reset link is on its way. Check your inbox to set a new password.',
@@ -576,6 +577,7 @@ const hi: Record<StringKey, string> = {
   'auth.errEmailEmpty': 'अपना ईमेल पता दर्ज करें।',
   'auth.errEmailInvalid': 'यह एक मान्य ईमेल पता नहीं लगता।',
   'auth.passwordUpdated': 'आपका पासवर्ड अपडेट हो गया है। नए पासवर्ड से साइन इन करें।',
+  'auth.signOutFailed': 'साइन आउट नहीं हुआ। कनेक्शन जाँचें और फिर कोशिश करें।',
   'auth.confirmEmail': 'साइन इन करने से पहले अपना ईमेल जाँचें और खाते की पुष्टि करें।',
   'auth.forgotSent':
     'यदि उस ईमेल के लिए कोई खाता है, तो रीसेट लिंक रास्ते में है। नया पासवर्ड सेट करने के लिए अपना इनबॉक्स जाँचें।',

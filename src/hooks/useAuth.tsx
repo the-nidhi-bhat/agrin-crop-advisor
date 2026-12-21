@@ -56,6 +56,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
+  const [signOutFailed, setSignOutFailed] = useState(false);
   const [signedOut, setSignedOut] = useState(false);
   const [pendingRecovery, setPendingRecovery] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -130,7 +131,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     } catch {
       // ignore
     }
-    await supabase.auth.signOut();
+    setSignOutFailed(false);
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+    } catch {
+      clearSignedOutFlag();
+      setSignOutFailed(true);
+      return;
+    }
     setUser(null);
     setPendingRecovery(false);
     setSignedOut(true);
@@ -198,6 +207,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         signIn,
         signUp,
         signOut,
+        signOutFailed,
         requestPasswordReset,
         updatePassword,
         signedOut,

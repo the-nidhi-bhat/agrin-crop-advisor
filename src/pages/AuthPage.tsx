@@ -69,7 +69,7 @@ const leftSteps: { titleKey: StringKey; copyKey: StringKey }[] = [
 
 export function AuthPage({ mode }: { mode: AuthMode }) {
   const navigate = useNavigate();
-  const { user, pendingRecovery, signIn, signUp, signOut, requestPasswordReset, updatePassword } =
+  const { user, pendingRecovery, signIn, signUp, signOut, signOutFailed, requestPasswordReset, updatePassword } =
     useAuth();
   const t = useT();
   const { language } = useLanguage();
@@ -211,6 +211,7 @@ export function AuthPage({ mode }: { mode: AuthMode }) {
               <Button variant="secondary" className="mt-5 w-full" onClick={() => void signOut()}>
                 {t('auth.switchAccount')}
               </Button>
+              {signOutFailed && <p role="alert" className="mt-3 text-danger">{t('auth.signOutFailed')}</p>}
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="mt-8 space-y-5" noValidate>
